@@ -74,6 +74,22 @@ describe("crearVentaDirecta", () => {
     expect(producto.stockActual).toBe(10) // no se modificó nada
   })
 
+  it("rechaza la venta si dos items del mismo producto suman más que el stock disponible", async () => {
+    await expect(
+      crearVentaDirecta({
+        usuarioId,
+        items: [
+          { productoId, cantidad: 6 },
+          { productoId, cantidad: 6 },
+        ],
+        pagos: [{ medioPago: "efectivo", montoCentavos: 1800000 }],
+      })
+    ).rejects.toThrow(/stock/i)
+
+    const producto = await prisma.producto.findUniqueOrThrow({ where: { id: productoId } })
+    expect(producto.stockActual).toBe(10) // no se modificó nada
+  })
+
   it("rechaza la venta si la suma de pagos no cubre el total", async () => {
     await expect(
       crearVentaDirecta({

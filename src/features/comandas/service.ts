@@ -28,11 +28,26 @@ export async function crearVentaDirecta(input: CrearVentaDirectaInput) {
     })
     const productoPorId = new Map(productos.map((p) => [p.id, p]))
 
+    // Agrupar por productoId antes de chequear stock: si el mismo producto
+    // aparece en más de un item (ej. dos líneas separadas del mismo carrito),
+    // el chequeo debe validar la cantidad TOTAL pedida contra el stock, no
+    // cada item por separado contra el mismo stockActual sin descontar —
+    // de lo contrario dos items del mismo producto podrían pasar el chequeo
+    // individualmente y sobrevender.
+    const cantidadPorProducto = new Map<string, number>()
+    for (const item of input.items) {
+      cantidadPorProducto.set(
+        item.productoId,
+        (cantidadPorProducto.get(item.productoId) ?? 0) + item.cantidad
+      )
+    }
+
     let totalCentavos = 0
     for (const item of input.items) {
       const producto = productoPorId.get(item.productoId)
       if (!producto) throw new Error(`Producto ${item.productoId} no existe`)
-      if (producto.stockActual < item.cantidad) {
+      const cantidadTotalPedida = cantidadPorProducto.get(item.productoId)!
+      if (producto.stockActual < cantidadTotalPedida) {
         throw new Error(`Stock insuficiente para ${producto.nombre}`)
       }
       totalCentavos += producto.precioCentavos * item.cantidad
