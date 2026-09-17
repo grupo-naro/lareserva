@@ -21,6 +21,7 @@ model Usuario {
   createdAt    DateTime @default(now())
 
   movimientosStock MovimientoStock[]
+  comandasAbiertas Comanda[]
 }
 
 model Categoria {
@@ -43,6 +44,7 @@ model Producto {
   createdAt      DateTime @default(now())
 
   movimientosStock MovimientoStock[]
+  comandaItems     ComandaItem[]
 }
 
 enum TipoMovimientoStock {
@@ -61,4 +63,54 @@ model MovimientoStock {
   usuarioId  String
   usuario    Usuario             @relation(fields: [usuarioId], references: [id])
   fecha      DateTime            @default(now())
+}
+
+enum TipoComanda {
+  mostrador
+  evento
+}
+
+enum EstadoComanda {
+  abierta
+  cobrada
+  anulada
+}
+
+model Comanda {
+  id                String        @id @default(cuid())
+  tipo              TipoComanda
+  estado            EstadoComanda @default(abierta)
+  referencia        String?
+  usuarioAperturaId String
+  usuarioApertura   Usuario       @relation(fields: [usuarioAperturaId], references: [id])
+  fechaApertura     DateTime      @default(now())
+  fechaCierre       DateTime?
+
+  items ComandaItem[]
+  pagos Pago[]
+}
+
+model ComandaItem {
+  id                     String   @id @default(cuid())
+  comandaId              String
+  comanda                Comanda  @relation(fields: [comandaId], references: [id])
+  productoId             String
+  producto               Producto @relation(fields: [productoId], references: [id])
+  cantidad               Int
+  precioUnitarioCentavos Int
+  fecha                  DateTime @default(now())
+}
+
+enum MedioPago {
+  efectivo
+  transferencia
+}
+
+model Pago {
+  id            String    @id @default(cuid())
+  comandaId     String
+  comanda       Comanda   @relation(fields: [comandaId], references: [id])
+  medioPago     MedioPago
+  montoCentavos Int
+  fecha         DateTime  @default(now())
 }
