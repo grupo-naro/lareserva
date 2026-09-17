@@ -6,3 +6,59 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+enum Rol {
+  admin
+  cajero
+}
+
+model Usuario {
+  id           String   @id @default(cuid())
+  nombre       String
+  email        String   @unique
+  passwordHash String
+  rol          Rol
+  createdAt    DateTime @default(now())
+
+  movimientosStock MovimientoStock[]
+}
+
+model Categoria {
+  id        String     @id @default(cuid())
+  nombre    String     @unique
+  productos Producto[]
+}
+
+model Producto {
+  id             String   @id @default(cuid())
+  nombre         String
+  categoriaId    String
+  categoria      Categoria @relation(fields: [categoriaId], references: [id])
+  codigoBarras   String?  @unique
+  costoCentavos  Int
+  precioCentavos Int
+  stockActual    Int      @default(0)
+  stockMinimo    Int      @default(0)
+  activo         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  movimientosStock MovimientoStock[]
+}
+
+enum TipoMovimientoStock {
+  entrada
+  ajuste
+  venta
+}
+
+model MovimientoStock {
+  id         String              @id @default(cuid())
+  productoId String
+  producto   Producto            @relation(fields: [productoId], references: [id])
+  tipo       TipoMovimientoStock
+  cantidad   Int
+  motivo     String?
+  usuarioId  String
+  usuario    Usuario             @relation(fields: [usuarioId], references: [id])
+  fecha      DateTime            @default(now())
+}

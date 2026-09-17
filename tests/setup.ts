@@ -2,8 +2,12 @@ import { beforeEach } from "vitest"
 import { prisma } from "@/lib/prisma"
 
 export async function resetDb() {
-  // Se completa con más deleteMany() a medida que se agregan tablas
-  // en las próximas tasks (ver Task 2, Task 6, Task 10).
+  await prisma.$transaction([
+    prisma.movimientoStock.deleteMany(),
+    prisma.producto.deleteMany(),
+    prisma.categoria.deleteMany(),
+    prisma.usuario.deleteMany(),
+  ])
 }
 
 beforeEach(async () => {
