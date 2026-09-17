@@ -427,7 +427,7 @@ git commit -m "feat: base schema (Usuario, Categoria, Producto, MovimientoStock)
 **Files:**
 - Create: `src/features/auth/auth.ts`
 - Create: `src/app/api/auth/[...nextauth]/route.ts`
-- Create: `src/middleware.ts`
+- Create: `src/proxy.ts`
 - Create: `src/app/login/page.tsx`
 - Create: `src/app/login/actions.ts`
 - Create: `src/types/next-auth.d.ts`
@@ -450,11 +450,27 @@ declare module "next-auth" {
     } & DefaultSession["user"]
   }
   interface User {
+    id: string
     rol: "admin" | "cajero"
   }
 }
 
 declare module "next-auth/jwt" {
+  interface JWT {
+    id: string
+    rol: "admin" | "cajero"
+  }
+}
+
+// next-auth@5 beta's "next-auth/jwt" only re-exports JWT from "@auth/core/jwt"
+// via `export *` — it doesn't declare it locally, and TS module augmentation
+// merges with the module that *originally* declares an interface, not one
+// that merely re-exports it. NextAuthConfig's callback types (`token: JWT` in
+// jwt/session) are typed against "@auth/core/jwt" directly, so augmenting
+// "next-auth/jwt" alone leaves token.id/token.rol typed `unknown` inside
+// auth.ts's callbacks. Add "@auth/core" as an explicit devDependency (so
+// pnpm hoists it and this specifier resolves) and this second block:
+declare module "@auth/core/jwt" {
   interface JWT {
     id: string
     rol: "admin" | "cajero"
@@ -499,6 +515,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     }),
   ],
   callbacks: {
+    // Without this, `auth` used as the proxy (src/proxy.ts, Step 4) defaults
+    // `authorized` to `true` for every request and never redirects
+    // unauthenticated users to /login — `authorized` only comes from this
+    // callback (see next-auth's handleAuth() source), otherwise it stays
+    // `true`. Required for route protection, this task's stated purpose.
+    authorized({ auth }) {
+      return !!auth?.user
+    },
     jwt({ token, user }) {
       if (user) {
         token.id = user.id
@@ -528,11 +552,13 @@ import { handlers } from "@/features/auth/auth"
 export const { GET, POST } = handlers
 ```
 
-- [ ] **Step 4: Proteger rutas con middleware**
+- [ ] **Step 4: Proteger rutas con proxy**
+
+> **Nota:** Next.js 16 renombró la convención `middleware.ts` a `proxy.ts` (`middleware` queda deprecado). Ver `node_modules/next/dist/docs/01-app/02-guides/upgrading/version-16.md`, sección "`middleware` to `proxy`".
 
 ```ts
-// src/middleware.ts
-export { auth as middleware } from "@/features/auth/auth"
+// src/proxy.ts
+export { auth as proxy } from "@/features/auth/auth"
 
 export const config = {
   matcher: ["/((?!login|api/auth|_next/static|_next/image|favicon.ico).*)"],
@@ -623,12 +649,12 @@ export default function LoginPage() {
 pnpm dev
 ```
 
-Abrir `http://localhost:3000/` — debe redirigir a `/login` (por el middleware, sin sesión). Loguearse con el email/password del seed (Task 2, Step 6) y confirmar que redirige a `/pos` (la ruta todavía no existe — es esperable un 404 hasta la Task 12; confirmar solo que el login no tira error y la sesión se crea).
+Abrir `http://localhost:3000/` — debe redirigir a `/login` (por el proxy, sin sesión). Loguearse con el email/password del seed (Task 2, Step 6) y confirmar que redirige a `/pos` (la ruta todavía no existe — es esperable un 404 hasta la Task 12; confirmar solo que el login no tira error y la sesión se crea).
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add src/features/auth src/app/api/auth src/app/login src/middleware.ts src/types/next-auth.d.ts
+git add src/features/auth src/app/api/auth src/app/login src/proxy.ts src/types/next-auth.d.ts
 git commit -m "feat: Auth.js credentials login with route protection"
 ```
 
