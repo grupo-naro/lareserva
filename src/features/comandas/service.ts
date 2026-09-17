@@ -176,3 +176,44 @@ export function listComandasAbiertas() {
     orderBy: { fechaApertura: "asc" },
   })
 }
+
+interface CerrarComandaInput {
+  comandaId: string
+  pagos: PagoInput[]
+}
+
+export async function cerrarComanda(input: CerrarComandaInput) {
+  return prisma.$transaction(async (tx) => {
+    const comanda = await tx.comanda.findUniqueOrThrow({
+      where: { id: input.comandaId },
+      include: { items: true },
+    })
+    if (comanda.estado !== "abierta") {
+      throw new Error("La comanda no está abierta")
+    }
+
+    const totalCentavos = comanda.items.reduce(
+      (acc, item) => acc + item.cantidad * item.precioUnitarioCentavos,
+      0
+    )
+    const totalPagado = input.pagos.reduce((acc, p) => acc + p.montoCentavos, 0)
+    if (totalPagado < totalCentavos) {
+      throw new Error("El pago no cubre el total consumido en la comanda")
+    }
+
+    for (const pago of input.pagos) {
+      await tx.pago.create({
+        data: {
+          comandaId: input.comandaId,
+          medioPago: pago.medioPago,
+          montoCentavos: pago.montoCentavos,
+        },
+      })
+    }
+
+    return tx.comanda.update({
+      where: { id: input.comandaId },
+      data: { estado: "cobrada", fechaCierre: new Date() },
+    })
+  })
+}
