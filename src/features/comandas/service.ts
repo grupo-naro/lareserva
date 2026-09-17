@@ -105,3 +105,74 @@ export async function crearVentaDirecta(input: CrearVentaDirectaInput) {
     return comanda
   })
 }
+
+interface AbrirComandaInput {
+  usuarioId: string
+  referencia: string
+}
+
+export function abrirComanda(input: AbrirComandaInput) {
+  return prisma.comanda.create({
+    data: {
+      tipo: "evento",
+      estado: "abierta",
+      referencia: input.referencia,
+      usuarioAperturaId: input.usuarioId,
+    },
+  })
+}
+
+interface AgregarItemComandaInput {
+  comandaId: string
+  productoId: string
+  cantidad: number
+  usuarioId: string
+}
+
+export async function agregarItemComanda(input: AgregarItemComandaInput) {
+  return prisma.$transaction(async (tx) => {
+    const comanda = await tx.comanda.findUniqueOrThrow({ where: { id: input.comandaId } })
+    if (comanda.estado !== "abierta") {
+      throw new Error("La comanda no está abierta")
+    }
+
+    const producto = await tx.producto.findUniqueOrThrow({ where: { id: input.productoId } })
+    if (producto.stockActual < input.cantidad) {
+      throw new Error(`Stock insuficiente para ${producto.nombre}`)
+    }
+
+    const item = await tx.comandaItem.create({
+      data: {
+        comandaId: input.comandaId,
+        productoId: input.productoId,
+        cantidad: input.cantidad,
+        precioUnitarioCentavos: producto.precioCentavos,
+      },
+    })
+
+    await tx.movimientoStock.create({
+      data: {
+        productoId: input.productoId,
+        usuarioId: input.usuarioId,
+        tipo: "venta",
+        cantidad: -input.cantidad,
+        motivo: `Comanda ${input.comandaId}`,
+      },
+    })
+
+    await tx.producto.update({
+      where: { id: input.productoId },
+      data: { stockActual: { decrement: input.cantidad } },
+    })
+
+    return item
+  })
+}
+
+export function listComandasAbiertas() {
+  return prisma.comanda.findMany({
+    where: { estado: "abierta" },
+    include: { items: { include: { producto: true } } },
+    orderBy: { fechaApertura: "asc" },
+  })
+}
