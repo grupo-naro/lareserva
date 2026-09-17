@@ -1125,7 +1125,6 @@ model ComandaItem {
 enum MedioPago {
   efectivo
   transferencia
-  mixto
 }
 
 model Pago {

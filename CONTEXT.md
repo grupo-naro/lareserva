@@ -71,8 +71,10 @@ ComandaItem
      (el stock baja cuando el producto sale de la barra, no cuando se cobra)
 
 Pago
-  id, comandaId, medioPago (efectivo | transferencia | mixto), monto, fecha
-  -> una comanda puede tener varios Pago (para pagos mixtos)
+  id, comandaId, medioPago (efectivo | transferencia), monto, fecha
+  -> una comanda puede tener varios Pago; un pago mixto es simplemente
+     más de un Pago (uno efectivo + uno transferencia) sobre la misma comanda,
+     no un valor de medioPago propio
 
 CajaTurno
   id, usuarioAperturaId, montoInicial, fechaApertura,
