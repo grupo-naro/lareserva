@@ -20,8 +20,11 @@ model Usuario {
   rol          Rol
   createdAt    DateTime @default(now())
 
-  movimientosStock MovimientoStock[]
-  comandasAbiertas Comanda[]
+  movimientosStock   MovimientoStock[]
+  comandasAbiertas   Comanda[]
+  cajaTurnosAbiertos CajaTurno[]      @relation("CajaApertura")
+  cajaTurnosCerrados CajaTurno[]      @relation("CajaCierre")
+  cajaMovimientos    CajaMovimiento[]
 }
 
 model Categoria {
@@ -113,4 +116,41 @@ model Pago {
   medioPago     MedioPago
   montoCentavos Int
   fecha         DateTime  @default(now())
+}
+
+enum EstadoCaja {
+  abierta
+  cerrada
+}
+
+model CajaTurno {
+  id                     String     @id @default(cuid())
+  usuarioAperturaId      String
+  usuarioApertura        Usuario    @relation("CajaApertura", fields: [usuarioAperturaId], references: [id])
+  montoInicialCentavos   Int
+  fechaApertura          DateTime   @default(now())
+  usuarioCierreId        String?
+  usuarioCierre          Usuario?   @relation("CajaCierre", fields: [usuarioCierreId], references: [id])
+  montoDeclaradoCentavos Int?
+  fechaCierre            DateTime?
+  estado                 EstadoCaja @default(abierta)
+
+  movimientos CajaMovimiento[]
+}
+
+enum TipoCajaMovimiento {
+  egreso
+  ingreso_manual
+}
+
+model CajaMovimiento {
+  id            String             @id @default(cuid())
+  cajaTurnoId   String
+  cajaTurno     CajaTurno          @relation(fields: [cajaTurnoId], references: [id])
+  tipo          TipoCajaMovimiento
+  montoCentavos Int
+  motivo        String
+  usuarioId     String
+  usuario       Usuario            @relation(fields: [usuarioId], references: [id])
+  fecha         DateTime           @default(now())
 }
