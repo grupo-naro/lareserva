@@ -3,12 +3,34 @@
 import { useState } from "react"
 import type { Producto } from "@prisma/client"
 import { Carrito } from "./Carrito"
+import { formatCentavos } from "@/lib/format"
 
 export function PosGrid({ productos }: { productos: Producto[] }) {
   const [cantidades, setCantidades] = useState<Record<string, number>>({})
 
   function agregarAlCarrito(producto: Producto) {
     setCantidades((prev) => ({ ...prev, [producto.id]: (prev[producto.id] ?? 0) + 1 }))
+  }
+
+  function quitarUnaDelCarrito(productoId: string) {
+    setCantidades((prev) => {
+      const cantidad = (prev[productoId] ?? 0) - 1
+      const siguiente = { ...prev }
+      if (cantidad <= 0) {
+        delete siguiente[productoId]
+      } else {
+        siguiente[productoId] = cantidad
+      }
+      return siguiente
+    })
+  }
+
+  function quitarLineaDelCarrito(productoId: string) {
+    setCantidades((prev) => {
+      const siguiente = { ...prev }
+      delete siguiente[productoId]
+      return siguiente
+    })
   }
 
   function vaciarCarrito() {
@@ -26,16 +48,21 @@ export function PosGrid({ productos }: { productos: Producto[] }) {
           <button
             key={producto.id}
             onClick={() => agregarAlCarrito(producto)}
-            className="rounded-lg border bg-white p-4 text-left shadow-sm active:scale-95"
+            className="rounded-xl border border-line bg-surface p-4 text-left transition-colors active:scale-[0.98] active:border-action"
           >
-            <p className="font-medium">{producto.nombre}</p>
-            <p className="text-sm text-neutral-500">
-              ${(producto.precioCentavos / 100).toFixed(2)}
+            <p className="text-sm font-medium text-ink">{producto.nombre}</p>
+            <p className="mt-1 text-sm font-semibold tabular-nums text-ink-muted">
+              {formatCentavos(producto.precioCentavos)}
             </p>
           </button>
         ))}
       </div>
-      <Carrito lineas={lineas} onVentaConfirmada={vaciarCarrito} />
+      <Carrito
+        lineas={lineas}
+        onVentaConfirmada={vaciarCarrito}
+        onQuitarUna={quitarUnaDelCarrito}
+        onQuitarLinea={quitarLineaDelCarrito}
+      />
     </div>
   )
 }

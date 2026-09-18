@@ -2,6 +2,7 @@ import { notFound } from "next/navigation"
 import { prisma } from "@/lib/prisma"
 import { listProductos } from "@/features/productos/service"
 import { DetalleComanda } from "@/features/comandas/components/DetalleComanda"
+import { AppShell } from "@/features/shell/AppShell"
 
 export default async function ComandaDetallePage({
   params,
@@ -18,8 +19,8 @@ export default async function ComandaDetallePage({
   const productos = await listProductos()
 
   return (
-    <div className="min-h-screen bg-neutral-50 p-4">
+    <AppShell>
       <DetalleComanda comanda={comanda} productos={productos} />
-    </div>
+    </AppShell>
   )
 }

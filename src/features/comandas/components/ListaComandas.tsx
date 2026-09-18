@@ -2,12 +2,13 @@
 
 import Link from "next/link"
 import type { Comanda, ComandaItem, Producto } from "@prisma/client"
+import { formatCentavos } from "@/lib/format"
 
 type ComandaConItems = Comanda & { items: (ComandaItem & { producto: Producto })[] }
 
 export function ListaComandas({ comandas }: { comandas: ComandaConItems[] }) {
   if (comandas.length === 0) {
-    return <p className="text-neutral-500">No hay cuentas abiertas</p>
+    return <p className="text-sm text-ink-muted">No hay cuentas abiertas</p>
   }
   return (
     <ul className="space-y-2">
@@ -20,10 +21,12 @@ export function ListaComandas({ comandas }: { comandas: ComandaConItems[] }) {
           <li key={comanda.id}>
             <Link
               href={`/comandas/${comanda.id}`}
-              className="flex justify-between rounded-lg border bg-white p-4 shadow-sm"
+              className="flex justify-between rounded-xl border border-line bg-surface p-4 transition-colors hover:border-action"
             >
-              <span className="font-medium">{comanda.referencia}</span>
-              <span>${(total / 100).toFixed(2)}</span>
+              <span className="text-sm font-medium text-ink">{comanda.referencia}</span>
+              <span className="text-sm font-semibold tabular-nums text-ink">
+                {formatCentavos(total)}
+              </span>
             </Link>
           </li>
         )

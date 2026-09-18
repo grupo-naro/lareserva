@@ -24,12 +24,12 @@ export function AbrirComandaForm() {
         value={referencia}
         onChange={(e) => setReferencia(e.target.value)}
         placeholder="Ej: Quincho 1, Grupo Paintball..."
-        className="flex-1 rounded border px-3 py-2"
+        className="flex-1 rounded-lg border border-line px-3 py-2 text-sm text-ink outline-none focus:border-action"
       />
       <button
         onClick={abrir}
         disabled={isPending || !referencia.trim()}
-        className="rounded bg-neutral-900 px-4 py-2 text-white disabled:opacity-50"
+        className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-ink/90 disabled:opacity-50"
       >
         Abrir cuenta
       </button>

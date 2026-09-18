@@ -6,6 +6,7 @@ import {
   crearVentaDirecta,
   abrirComanda,
   agregarItemComanda,
+  cancelarItemComanda,
   cerrarComanda,
   listComandasAbiertas,
 } from "./service"
@@ -36,6 +37,11 @@ export async function agregarItemComandaAction(input: {
 }) {
   const usuario = await requireUsuario()
   return agregarItemComanda({ ...input, usuarioId: usuario.id })
+}
+
+export async function cancelarItemComandaAction(input: { comandaId: string; itemId: string }) {
+  const usuario = await requireUsuario()
+  return cancelarItemComanda({ ...input, usuarioId: usuario.id })
 }
 
 export async function cerrarComandaAction(input: {
