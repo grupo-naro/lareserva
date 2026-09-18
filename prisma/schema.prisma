@@ -18,36 +18,50 @@ model Usuario {
   email        String   @unique
   passwordHash String
   rol          Rol
+  activo       Boolean  @default(true)
   createdAt    DateTime @default(now())
 
   movimientosStock   MovimientoStock[]
   comandasAbiertas   Comanda[]
-  cajaTurnosAbiertos CajaTurno[]      @relation("CajaApertura")
-  cajaTurnosCerrados CajaTurno[]      @relation("CajaCierre")
+  cajaTurnosAbiertos CajaTurno[]       @relation("CajaApertura")
+  cajaTurnosCerrados CajaTurno[]       @relation("CajaCierre")
   cajaMovimientos    CajaMovimiento[]
 }
 
-model Categoria {
-  id        String     @id @default(cuid())
-  nombre    String     @unique
-  productos Producto[]
-}
-
 model Producto {
-  id             String   @id @default(cuid())
-  nombre         String
-  categoriaId    String
-  categoria      Categoria @relation(fields: [categoriaId], references: [id])
-  codigoBarras   String?  @unique
-  costoCentavos  Int
-  precioCentavos Int
-  stockActual    Int      @default(0)
-  stockMinimo    Int      @default(0)
-  activo         Boolean  @default(true)
-  createdAt      DateTime @default(now())
+  id                 String   @id @default(cuid())
+  nombre             String
+  codigoBarras       String?  @unique
+  costoCentavos      Int
+  precioCentavos     Int
+  stockActual        Int      @default(0)
+  stockMinimo        Int      @default(0)
+  unidad             String   @default("unidad")
+  // Ayuda de carga, opcional: cuántas unidades de "unidad" trae un envase
+  // (ej. 2500 para una botella de Coca-Cola de 2.5L con unidad "ml"). No
+  // cambia cómo se guarda stockActual (siempre exacto, en "unidad") — solo
+  // permite que la UI convierta "entraron 20 botellas" a "50000 ml" sola.
+  contenidoPorEnvase Int?
+  activo             Boolean  @default(true)
+  createdAt          DateTime @default(now())
 
   movimientosStock MovimientoStock[]
   comandaItems     ComandaItem[]
+
+  // Si tiene recetaItems, es un producto compuesto (ej. "Fernet con Coca 1L"):
+  // vender este producto no descuenta stockActual propio, descuenta el de sus
+  // ingredientes según la proporción de cada RecetaItem.
+  recetaItems            RecetaItem[] @relation("RecetaDeProducto")
+  usadoComoIngredienteEn RecetaItem[] @relation("IngredienteEnReceta")
+}
+
+model RecetaItem {
+  id            String   @id @default(cuid())
+  productoId    String
+  producto      Producto @relation("RecetaDeProducto", fields: [productoId], references: [id])
+  ingredienteId String
+  ingrediente   Producto @relation("IngredienteEnReceta", fields: [ingredienteId], references: [id])
+  cantidad      Int
 }
 
 enum TipoMovimientoStock {
