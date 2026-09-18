@@ -1,7 +1,7 @@
 "use server"
 
 import { auth } from "@/features/auth/auth"
-import { abrirCaja, registrarEgresoCaja, cerrarCaja, getCajaAbierta } from "./service"
+import { abrirCaja, registrarEgresoCaja, cerrarCaja, getCajaAbierta, getResumenTurno } from "./service"
 
 async function requireUsuario() {
   const session = await auth()
@@ -34,4 +34,9 @@ export async function cerrarCajaAction(input: {
 export async function getCajaAbiertaAction() {
   await requireUsuario()
   return getCajaAbierta()
+}
+
+export async function getResumenTurnoAction(cajaTurnoId: string) {
+  await requireUsuario()
+  return getResumenTurno(cajaTurnoId)
 }

@@ -5,8 +5,9 @@ import {
   registrarEgresoCaja,
   cerrarCaja,
   getCajaAbierta,
+  getResumenTurno,
 } from "@/features/caja/service"
-import { crearVentaDirecta } from "@/features/comandas/service"
+import { crearVentaDirecta, abrirComanda, agregarItemComanda, cerrarComanda } from "@/features/comandas/service"
 
 let usuarioId: string
 let productoId: string
@@ -16,9 +17,8 @@ beforeEach(async () => {
     data: { nombre: "Admin", email: "admin@test.com", passwordHash: "x", rol: "admin" },
   })
   usuarioId = usuario.id
-  const categoria = await prisma.categoria.create({ data: { nombre: "Bebidas" } })
   const producto = await prisma.producto.create({
-    data: { nombre: "Cerveza", categoriaId: categoria.id, costoCentavos: 80000, precioCentavos: 150000, stockActual: 50 },
+    data: { nombre: "Cerveza", costoCentavos: 80000, precioCentavos: 150000, stockActual: 50 },
   })
   productoId = producto.id
 })
@@ -73,5 +73,45 @@ describe("caja/service", () => {
     await expect(
       registrarEgresoCaja({ cajaTurnoId: turno.id, montoCentavos: 1000, motivo: "x", usuarioId })
     ).rejects.toThrow(/abierta/i)
+  })
+
+  it("resume el turno combinando venta directa, cuentas cerradas y egresos", async () => {
+    const turno = await abrirCaja({ usuarioId, montoInicialCentavos: 500000 })
+
+    await crearVentaDirecta({
+      usuarioId,
+      items: [{ productoId, cantidad: 1 }],
+      pagos: [{ medioPago: "efectivo", montoCentavos: 150000 }],
+    })
+
+    const comanda = await abrirComanda({ usuarioId, referencia: "Mesa 1" })
+    await agregarItemComanda({ comandaId: comanda.id, productoId, cantidad: 1, usuarioId })
+    await cerrarComanda({ comandaId: comanda.id, pagos: [{ medioPago: "transferencia", montoCentavos: 150000 }] })
+
+    await registrarEgresoCaja({ cajaTurnoId: turno.id, montoCentavos: 20000, motivo: "Hielo", usuarioId })
+
+    const resumen = await getResumenTurno(turno.id)
+
+    expect(resumen.ventasEfectivoCentavos).toBe(150000)
+    expect(resumen.ventasTransferenciaCentavos).toBe(150000)
+    expect(resumen.egresosCentavos).toBe(20000)
+    // 500000 (inicial) + 150000 (efectivo) - 20000 (egreso) = 630000
+    expect(resumen.efectivoEsperadoCentavos).toBe(630000)
+  })
+
+  it("el resumen del turno no cuenta ventas de un turno anterior", async () => {
+    const turno1 = await abrirCaja({ usuarioId, montoInicialCentavos: 500000 })
+    await crearVentaDirecta({
+      usuarioId,
+      items: [{ productoId, cantidad: 1 }],
+      pagos: [{ medioPago: "efectivo", montoCentavos: 150000 }],
+    })
+    await cerrarCaja({ cajaTurnoId: turno1.id, montoDeclaradoCentavos: 650000, usuarioId })
+
+    const turno2 = await abrirCaja({ usuarioId, montoInicialCentavos: 300000 })
+    const resumen = await getResumenTurno(turno2.id)
+
+    expect(resumen.ventasEfectivoCentavos).toBe(0)
+    expect(resumen.efectivoEsperadoCentavos).toBe(300000)
   })
 })

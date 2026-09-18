@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import type { Prisma } from "@prisma/client"
 
 interface AbrirCajaInput {
   usuarioId: string
@@ -53,6 +54,51 @@ export async function registrarEgresoCaja(input: RegistrarEgresoInput) {
   })
 }
 
+interface ResumenTurno {
+  montoInicialCentavos: number
+  ventasEfectivoCentavos: number
+  ventasTransferenciaCentavos: number
+  egresosCentavos: number
+  efectivoEsperadoCentavos: number
+}
+
+async function calcularResumenTurno(
+  tx: Prisma.TransactionClient | typeof prisma,
+  cajaTurnoId: string
+): Promise<ResumenTurno> {
+  const turno = await tx.cajaTurno.findUniqueOrThrow({ where: { id: cajaTurnoId } })
+
+  const [pagosEfectivo, pagosTransferencia, egresos] = await Promise.all([
+    tx.pago.aggregate({
+      where: { medioPago: "efectivo", fecha: { gte: turno.fechaApertura }, comanda: { estado: "cobrada" } },
+      _sum: { montoCentavos: true },
+    }),
+    tx.pago.aggregate({
+      where: { medioPago: "transferencia", fecha: { gte: turno.fechaApertura }, comanda: { estado: "cobrada" } },
+      _sum: { montoCentavos: true },
+    }),
+    tx.cajaMovimiento.aggregate({
+      where: { cajaTurnoId, tipo: "egreso" },
+      _sum: { montoCentavos: true },
+    }),
+  ])
+
+  const ventasEfectivoCentavos = pagosEfectivo._sum.montoCentavos ?? 0
+  const egresosCentavos = egresos._sum.montoCentavos ?? 0
+
+  return {
+    montoInicialCentavos: turno.montoInicialCentavos,
+    ventasEfectivoCentavos,
+    ventasTransferenciaCentavos: pagosTransferencia._sum.montoCentavos ?? 0,
+    egresosCentavos,
+    efectivoEsperadoCentavos: turno.montoInicialCentavos + ventasEfectivoCentavos - egresosCentavos,
+  }
+}
+
+export function getResumenTurno(cajaTurnoId: string) {
+  return calcularResumenTurno(prisma, cajaTurnoId)
+}
+
 interface CerrarCajaInput {
   cajaTurnoId: string
   montoDeclaradoCentavos: number
@@ -67,24 +113,7 @@ export async function cerrarCaja(input: CerrarCajaInput) {
         throw new Error("La caja no está abierta")
       }
 
-      const pagosEfectivo = await tx.pago.aggregate({
-        where: {
-          medioPago: "efectivo",
-          fecha: { gte: turno.fechaApertura },
-          comanda: { estado: "cobrada" },
-        },
-        _sum: { montoCentavos: true },
-      })
-
-      const egresos = await tx.cajaMovimiento.aggregate({
-        where: { cajaTurnoId: input.cajaTurnoId, tipo: "egreso" },
-        _sum: { montoCentavos: true },
-      })
-
-      const efectivoEsperadoCentavos =
-        turno.montoInicialCentavos +
-        (pagosEfectivo._sum.montoCentavos ?? 0) -
-        (egresos._sum.montoCentavos ?? 0)
+      const { efectivoEsperadoCentavos } = await calcularResumenTurno(tx, input.cajaTurnoId)
 
       const cerrado = await tx.cajaTurno.update({
         where: { id: input.cajaTurnoId },
