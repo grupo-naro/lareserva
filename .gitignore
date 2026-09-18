@@ -42,3 +42,10 @@ next-env.d.ts
 node_modules/
 dist/
 .env
+
+# superpowers scratch (brainstorming companion, SDD workspaces)
+.superpowers/
+
+# stray dev/prod server log captures
+.next-dev.log
+.next-start.log
