@@ -31,6 +31,13 @@ const NAV_GROUPS: NavGroupDef[] = [
     ],
   },
   {
+    label: "Eventos",
+    items: [
+      { href: "/agenda", label: "Agenda" },
+      { href: "/admin/espacios", label: "Espacios", adminOnly: true },
+    ],
+  },
+  {
     label: "Analíticas",
     items: [{ href: "/admin/analiticas", label: "Resumen", adminOnly: true }],
   },
