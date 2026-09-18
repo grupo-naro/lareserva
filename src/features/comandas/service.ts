@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma"
-import type { MedioPago } from "@prisma/client"
+import type { MedioPago, Prisma } from "@prisma/client"
 
 interface ItemInput {
   productoId: string
@@ -17,40 +17,89 @@ interface CrearVentaDirectaInput {
   pagos: PagoInput[]
 }
 
+// Convierte los items vendidos en lo que realmente hay que descontar de
+// stock:
+// - Si un producto tiene receta (ej. "Fernet con Coca 1L"), no tiene stock
+//   propio significativo — se descuenta cada ingrediente según su proporción.
+// - Si no tiene receta pero se vende por envase (ej. una Coca-Cola entera,
+//   con contenidoPorEnvase = 2500ml), la "cantidad" que cargó el cajero son
+//   envases — se descuenta cantidad * contenidoPorEnvase de la unidad base.
+// - Si no tiene receta ni contenidoPorEnvase, se descuenta su propio stock
+//   1:1 como antes (ej. una cerveza contada por unidad).
+// Se agrega por ingrediente/producto final ANTES de chequear/descontar: así,
+// si dos items (directos o vía receta) terminan tocando el mismo producto
+// base, se valida la demanda total y no se puede sobrevender.
+async function resolverConsumoIngredientes(
+  tx: Prisma.TransactionClient,
+  items: ItemInput[]
+): Promise<Map<string, number>> {
+  const productoIds = [...new Set(items.map((i) => i.productoId))]
+  const [recetas, productos] = await Promise.all([
+    tx.recetaItem.findMany({ where: { productoId: { in: productoIds } } }),
+    tx.producto.findMany({
+      where: { id: { in: productoIds } },
+      select: { id: true, contenidoPorEnvase: true },
+    }),
+  ])
+  const recetaPorProducto = new Map<string, typeof recetas>()
+  for (const r of recetas) {
+    const lista = recetaPorProducto.get(r.productoId) ?? []
+    lista.push(r)
+    recetaPorProducto.set(r.productoId, lista)
+  }
+  const envasePorProducto = new Map(productos.map((p) => [p.id, p.contenidoPorEnvase]))
+
+  const consumo = new Map<string, number>()
+  for (const item of items) {
+    const receta = recetaPorProducto.get(item.productoId)
+    if (receta && receta.length > 0) {
+      for (const r of receta) {
+        consumo.set(r.ingredienteId, (consumo.get(r.ingredienteId) ?? 0) + r.cantidad * item.cantidad)
+      }
+    } else {
+      const factor = envasePorProducto.get(item.productoId) ?? 1
+      consumo.set(item.productoId, (consumo.get(item.productoId) ?? 0) + item.cantidad * factor)
+    }
+  }
+  return consumo
+}
+
 export async function crearVentaDirecta(input: CrearVentaDirectaInput) {
   if (input.items.length === 0) {
     throw new Error("La venta necesita al menos un item")
   }
 
   return prisma.$transaction(async (tx) => {
-    const productos = await tx.producto.findMany({
-      where: { id: { in: input.items.map((i) => i.productoId) } },
-    })
+    const productoIdsVendidos = [...new Set(input.items.map((i) => i.productoId))]
+    const productos = await tx.producto.findMany({ where: { id: { in: productoIdsVendidos } } })
     const productoPorId = new Map(productos.map((p) => [p.id, p]))
 
-    // Agrupar por productoId antes de chequear stock: si el mismo producto
-    // aparece en más de un item (ej. dos líneas separadas del mismo carrito),
-    // el chequeo debe validar la cantidad TOTAL pedida contra el stock, no
-    // cada item por separado contra el mismo stockActual sin descontar —
-    // de lo contrario dos items del mismo producto podrían pasar el chequeo
-    // individualmente y sobrevender.
-    const cantidadPorProducto = new Map<string, number>()
     for (const item of input.items) {
-      cantidadPorProducto.set(
-        item.productoId,
-        (cantidadPorProducto.get(item.productoId) ?? 0) + item.cantidad
-      )
+      if (!productoPorId.has(item.productoId)) {
+        throw new Error(`Producto ${item.productoId} no existe`)
+      }
+    }
+
+    const consumoPorIngrediente = await resolverConsumoIngredientes(tx, input.items)
+
+    const ingredienteIdsFaltantes = [...consumoPorIngrediente.keys()].filter(
+      (id) => !productoPorId.has(id)
+    )
+    if (ingredienteIdsFaltantes.length > 0) {
+      const extra = await tx.producto.findMany({ where: { id: { in: ingredienteIdsFaltantes } } })
+      for (const p of extra) productoPorId.set(p.id, p)
     }
 
     let totalCentavos = 0
     for (const item of input.items) {
-      const producto = productoPorId.get(item.productoId)
-      if (!producto) throw new Error(`Producto ${item.productoId} no existe`)
-      const cantidadTotalPedida = cantidadPorProducto.get(item.productoId)!
-      if (producto.stockActual < cantidadTotalPedida) {
-        throw new Error(`Stock insuficiente para ${producto.nombre}`)
+      totalCentavos += productoPorId.get(item.productoId)!.precioCentavos * item.cantidad
+    }
+
+    for (const [ingredienteId, cantidad] of consumoPorIngrediente) {
+      const ingrediente = productoPorId.get(ingredienteId)!
+      if (ingrediente.stockActual < cantidad) {
+        throw new Error(`Stock insuficiente para ${ingrediente.nombre}`)
       }
-      totalCentavos += producto.precioCentavos * item.cantidad
     }
 
     const totalPagado = input.pagos.reduce((acc, p) => acc + p.montoCentavos, 0)
@@ -77,21 +126,25 @@ export async function crearVentaDirecta(input: CrearVentaDirectaInput) {
           precioUnitarioCentavos: producto.precioCentavos,
         },
       })
+    }
+
+    for (const [ingredienteId, cantidad] of consumoPorIngrediente) {
+      const ingrediente = productoPorId.get(ingredienteId)!
       await tx.movimientoStock.create({
         data: {
-          productoId: item.productoId,
+          productoId: ingredienteId,
           usuarioId: input.usuarioId,
           tipo: "venta",
-          cantidad: -item.cantidad,
+          cantidad: -cantidad,
           motivo: `Venta directa ${comanda.id}`,
         },
       })
       const decremento = await tx.producto.updateMany({
-        where: { id: item.productoId, stockActual: { gte: item.cantidad } },
-        data: { stockActual: { decrement: item.cantidad } },
+        where: { id: ingredienteId, stockActual: { gte: cantidad } },
+        data: { stockActual: { decrement: cantidad } },
       })
       if (decremento.count === 0) {
-        throw new Error(`Stock insuficiente para ${producto.nombre} (venta concurrente)`)
+        throw new Error(`Stock insuficiente para ${ingrediente.nombre} (venta concurrente)`)
       }
     }
 
@@ -140,8 +193,20 @@ export async function agregarItemComanda(input: AgregarItemComandaInput) {
     }
 
     const producto = await tx.producto.findUniqueOrThrow({ where: { id: input.productoId } })
-    if (producto.stockActual < input.cantidad) {
-      throw new Error(`Stock insuficiente para ${producto.nombre}`)
+
+    const consumoPorIngrediente = await resolverConsumoIngredientes(tx, [
+      { productoId: input.productoId, cantidad: input.cantidad },
+    ])
+    const ingredientes = await tx.producto.findMany({
+      where: { id: { in: [...consumoPorIngrediente.keys()] } },
+    })
+    const ingredientePorId = new Map(ingredientes.map((p) => [p.id, p]))
+
+    for (const [ingredienteId, cantidad] of consumoPorIngrediente) {
+      const ingrediente = ingredientePorId.get(ingredienteId)!
+      if (ingrediente.stockActual < cantidad) {
+        throw new Error(`Stock insuficiente para ${ingrediente.nombre}`)
+      }
     }
 
     const item = await tx.comandaItem.create({
@@ -153,25 +218,71 @@ export async function agregarItemComanda(input: AgregarItemComandaInput) {
       },
     })
 
-    await tx.movimientoStock.create({
-      data: {
-        productoId: input.productoId,
-        usuarioId: input.usuarioId,
-        tipo: "venta",
-        cantidad: -input.cantidad,
-        motivo: `Comanda ${input.comandaId}`,
-      },
-    })
-
-    const decremento = await tx.producto.updateMany({
-      where: { id: input.productoId, stockActual: { gte: input.cantidad } },
-      data: { stockActual: { decrement: input.cantidad } },
-    })
-    if (decremento.count === 0) {
-      throw new Error(`Stock insuficiente para ${producto.nombre} (venta concurrente)`)
+    for (const [ingredienteId, cantidad] of consumoPorIngrediente) {
+      const ingrediente = ingredientePorId.get(ingredienteId)!
+      await tx.movimientoStock.create({
+        data: {
+          productoId: ingredienteId,
+          usuarioId: input.usuarioId,
+          tipo: "venta",
+          cantidad: -cantidad,
+          motivo: `Comanda ${input.comandaId}`,
+        },
+      })
+      const decremento = await tx.producto.updateMany({
+        where: { id: ingredienteId, stockActual: { gte: cantidad } },
+        data: { stockActual: { decrement: cantidad } },
+      })
+      if (decremento.count === 0) {
+        throw new Error(`Stock insuficiente para ${ingrediente.nombre} (venta concurrente)`)
+      }
     }
 
     return item
+  })
+}
+
+interface CancelarItemComandaInput {
+  comandaId: string
+  itemId: string
+  usuarioId: string
+}
+
+export async function cancelarItemComanda(input: CancelarItemComandaInput) {
+  return prisma.$transaction(async (tx) => {
+    const comanda = await tx.comanda.findUniqueOrThrow({ where: { id: input.comandaId } })
+    if (comanda.estado !== "abierta") {
+      throw new Error("La comanda no está abierta")
+    }
+
+    const item = await tx.comandaItem.findUniqueOrThrow({ where: { id: input.itemId } })
+    if (item.comandaId !== input.comandaId) {
+      throw new Error("El item no pertenece a esta comanda")
+    }
+
+    // Recalcula lo mismo que se descontó al agregarlo (misma receta/envase
+    // que agregarItemComanda) y lo devuelve al stock.
+    const consumoPorIngrediente = await resolverConsumoIngredientes(tx, [
+      { productoId: item.productoId, cantidad: item.cantidad },
+    ])
+
+    for (const [ingredienteId, cantidad] of consumoPorIngrediente) {
+      await tx.movimientoStock.create({
+        data: {
+          productoId: ingredienteId,
+          usuarioId: input.usuarioId,
+          tipo: "ajuste",
+          cantidad,
+          motivo: `Cancelación de item en comanda ${input.comandaId}`,
+        },
+      })
+      await tx.producto.update({
+        where: { id: ingredienteId },
+        data: { stockActual: { increment: cantidad } },
+      })
+    }
+
+    await tx.comandaItem.delete({ where: { id: input.itemId } })
   })
 }
 

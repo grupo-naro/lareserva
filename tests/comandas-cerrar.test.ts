@@ -10,9 +10,8 @@ beforeEach(async () => {
     data: { nombre: "Cajero", email: "cajero@test.com", passwordHash: "x", rol: "cajero" },
   })
   usuarioId = usuario.id
-  const categoria = await prisma.categoria.create({ data: { nombre: "Bebidas" } })
   const producto = await prisma.producto.create({
-    data: { nombre: "Cerveza", categoriaId: categoria.id, costoCentavos: 80000, precioCentavos: 150000, stockActual: 10 },
+    data: { nombre: "Cerveza", costoCentavos: 80000, precioCentavos: 150000, stockActual: 10 },
   })
   productoId = producto.id
 })

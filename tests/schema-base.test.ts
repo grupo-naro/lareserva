@@ -25,12 +25,10 @@ describe("esquema base", () => {
     ).rejects.toThrow()
   })
 
-  it("crea un producto con stock y lo asocia a una categoría", async () => {
-    const categoria = await prisma.categoria.create({ data: { nombre: "Bebidas" } })
+  it("crea un producto con stock", async () => {
     const producto = await prisma.producto.create({
       data: {
         nombre: "Cerveza 1L",
-        categoriaId: categoria.id,
         costoCentavos: 80000,
         precioCentavos: 150000,
         stockActual: 24,
@@ -44,11 +42,9 @@ describe("esquema base", () => {
     const usuario = await prisma.usuario.create({
       data: { nombre: "Cajero", email: "cajero@test.com", passwordHash: "x", rol: "cajero" },
     })
-    const categoria = await prisma.categoria.create({ data: { nombre: "Snacks" } })
     const producto = await prisma.producto.create({
       data: {
         nombre: "Papas fritas",
-        categoriaId: categoria.id,
         costoCentavos: 50000,
         precioCentavos: 90000,
       },

@@ -9,8 +9,8 @@ export async function resetDb() {
     prisma.comandaItem.deleteMany(),
     prisma.comanda.deleteMany(),
     prisma.movimientoStock.deleteMany(),
+    prisma.recetaItem.deleteMany(),
     prisma.producto.deleteMany(),
-    prisma.categoria.deleteMany(),
     prisma.usuario.deleteMany(),
   ])
 }
