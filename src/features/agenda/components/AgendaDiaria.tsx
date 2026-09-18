@@ -32,6 +32,7 @@ export function AgendaDiaria({
 
     const inicio = reserva.fechaInicio < inicioDelDia ? inicioDelDia : new Date(reserva.fechaInicio)
     const fin = reserva.fechaFin > finDelDia ? finDelDia : new Date(reserva.fechaFin)
+    if (fin <= inicio) return null
 
     const topPx = ((inicio.getTime() - inicioDelDia.getTime()) / 3600000) * PX_POR_HORA
     const altoPx = Math.max(((fin.getTime() - inicio.getTime()) / 3600000) * PX_POR_HORA, 20)
@@ -85,7 +86,9 @@ export function AgendaDiaria({
               />
             ))}
             {reservasDe(espacio.id).map((reserva) => {
-              const { topPx, altoPx } = posicion(reserva)
+              const pos = posicion(reserva)
+              if (!pos) return null
+              const { topPx, altoPx } = pos
               return (
                 <button
                   key={reserva.id}
