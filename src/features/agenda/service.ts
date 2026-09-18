@@ -104,3 +104,27 @@ export function listReservasPorDia({ fecha }: ListReservasPorDiaInput) {
 export function cancelarReserva(id: string) {
   return prisma.reserva.update({ where: { id }, data: { estado: "cancelada" } })
 }
+
+export async function contarReservasPorDiaEnMes({
+  anio,
+  mes,
+}: {
+  anio: number
+  mes: number
+}): Promise<Map<string, number>> {
+  const desde = new Date(anio, mes - 1, 1, 0, 0, 0, 0)
+  const hasta = new Date(anio, mes, 0, 23, 59, 59, 999)
+
+  const reservas = await prisma.reserva.findMany({
+    where: { estado: "confirmada", fechaInicio: { gte: desde, lte: hasta } },
+    select: { fechaInicio: true },
+  })
+
+  const conteo = new Map<string, number>()
+  for (const r of reservas) {
+    const pad = (n: number) => String(n).padStart(2, "0")
+    const clave = `${r.fechaInicio.getFullYear()}-${pad(r.fechaInicio.getMonth() + 1)}-${pad(r.fechaInicio.getDate())}`
+    conteo.set(clave, (conteo.get(clave) ?? 0) + 1)
+  }
+  return conteo
+}
