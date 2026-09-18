@@ -86,10 +86,13 @@ export async function crearVentaDirecta(input: CrearVentaDirectaInput) {
           motivo: `Venta directa ${comanda.id}`,
         },
       })
-      await tx.producto.update({
-        where: { id: item.productoId },
+      const decremento = await tx.producto.updateMany({
+        where: { id: item.productoId, stockActual: { gte: item.cantidad } },
         data: { stockActual: { decrement: item.cantidad } },
       })
+      if (decremento.count === 0) {
+        throw new Error(`Stock insuficiente para ${producto.nombre} (venta concurrente)`)
+      }
     }
 
     for (const pago of input.pagos) {
@@ -160,10 +163,13 @@ export async function agregarItemComanda(input: AgregarItemComandaInput) {
       },
     })
 
-    await tx.producto.update({
-      where: { id: input.productoId },
+    const decremento = await tx.producto.updateMany({
+      where: { id: input.productoId, stockActual: { gte: input.cantidad } },
       data: { stockActual: { decrement: input.cantidad } },
     })
+    if (decremento.count === 0) {
+      throw new Error(`Stock insuficiente para ${producto.nombre} (venta concurrente)`)
+    }
 
     return item
   })

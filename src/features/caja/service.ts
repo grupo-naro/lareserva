@@ -6,16 +6,21 @@ interface AbrirCajaInput {
 }
 
 export async function abrirCaja(input: AbrirCajaInput) {
-  const abierta = await prisma.cajaTurno.findFirst({ where: { estado: "abierta" } })
-  if (abierta) {
-    throw new Error("Ya hay una caja abierta. Cerrala antes de abrir una nueva.")
-  }
-  return prisma.cajaTurno.create({
-    data: {
-      usuarioAperturaId: input.usuarioId,
-      montoInicialCentavos: input.montoInicialCentavos,
+  return prisma.$transaction(
+    async (tx) => {
+      const abierta = await tx.cajaTurno.findFirst({ where: { estado: "abierta" } })
+      if (abierta) {
+        throw new Error("Ya hay una caja abierta. Cerrala antes de abrir una nueva.")
+      }
+      return tx.cajaTurno.create({
+        data: {
+          usuarioAperturaId: input.usuarioId,
+          montoInicialCentavos: input.montoInicialCentavos,
+        },
+      })
     },
-  })
+    { isolationLevel: "Serializable" }
+  )
 }
 
 export function getCajaAbierta() {
@@ -55,43 +60,48 @@ interface CerrarCajaInput {
 }
 
 export async function cerrarCaja(input: CerrarCajaInput) {
-  const turno = await prisma.cajaTurno.findUniqueOrThrow({ where: { id: input.cajaTurnoId } })
-  if (turno.estado !== "abierta") {
-    throw new Error("La caja no está abierta")
-  }
+  return prisma.$transaction(
+    async (tx) => {
+      const turno = await tx.cajaTurno.findUniqueOrThrow({ where: { id: input.cajaTurnoId } })
+      if (turno.estado !== "abierta") {
+        throw new Error("La caja no está abierta")
+      }
 
-  const pagosEfectivo = await prisma.pago.aggregate({
-    where: {
-      medioPago: "efectivo",
-      fecha: { gte: turno.fechaApertura },
-      comanda: { estado: "cobrada" },
+      const pagosEfectivo = await tx.pago.aggregate({
+        where: {
+          medioPago: "efectivo",
+          fecha: { gte: turno.fechaApertura },
+          comanda: { estado: "cobrada" },
+        },
+        _sum: { montoCentavos: true },
+      })
+
+      const egresos = await tx.cajaMovimiento.aggregate({
+        where: { cajaTurnoId: input.cajaTurnoId, tipo: "egreso" },
+        _sum: { montoCentavos: true },
+      })
+
+      const efectivoEsperadoCentavos =
+        turno.montoInicialCentavos +
+        (pagosEfectivo._sum.montoCentavos ?? 0) -
+        (egresos._sum.montoCentavos ?? 0)
+
+      const cerrado = await tx.cajaTurno.update({
+        where: { id: input.cajaTurnoId },
+        data: {
+          estado: "cerrada",
+          usuarioCierreId: input.usuarioId,
+          montoDeclaradoCentavos: input.montoDeclaradoCentavos,
+          fechaCierre: new Date(),
+        },
+      })
+
+      return {
+        ...cerrado,
+        efectivoEsperadoCentavos,
+        diferenciaCentavos: input.montoDeclaradoCentavos - efectivoEsperadoCentavos,
+      }
     },
-    _sum: { montoCentavos: true },
-  })
-
-  const egresos = await prisma.cajaMovimiento.aggregate({
-    where: { cajaTurnoId: input.cajaTurnoId, tipo: "egreso" },
-    _sum: { montoCentavos: true },
-  })
-
-  const efectivoEsperadoCentavos =
-    turno.montoInicialCentavos +
-    (pagosEfectivo._sum.montoCentavos ?? 0) -
-    (egresos._sum.montoCentavos ?? 0)
-
-  const cerrado = await prisma.cajaTurno.update({
-    where: { id: input.cajaTurnoId },
-    data: {
-      estado: "cerrada",
-      usuarioCierreId: input.usuarioId,
-      montoDeclaradoCentavos: input.montoDeclaradoCentavos,
-      fechaCierre: new Date(),
-    },
-  })
-
-  return {
-    ...cerrado,
-    efectivoEsperadoCentavos,
-    diferenciaCentavos: input.montoDeclaradoCentavos - efectivoEsperadoCentavos,
-  }
+    { isolationLevel: "Serializable" }
+  )
 }
