@@ -79,3 +79,28 @@ export async function crearReserva(input: CrearReservaInput) {
     throw e
   }
 }
+
+export interface ListReservasPorDiaInput {
+  fecha: Date
+}
+
+export function listReservasPorDia({ fecha }: ListReservasPorDiaInput) {
+  const desde = new Date(fecha)
+  desde.setHours(0, 0, 0, 0)
+  const hasta = new Date(fecha)
+  hasta.setHours(23, 59, 59, 999)
+
+  return prisma.reserva.findMany({
+    where: {
+      estado: "confirmada",
+      fechaInicio: { lte: hasta },
+      fechaFin: { gte: desde },
+    },
+    include: { espacio: true },
+    orderBy: { fechaInicio: "asc" },
+  })
+}
+
+export function cancelarReserva(id: string) {
+  return prisma.reserva.update({ where: { id }, data: { estado: "cancelada" } })
+}

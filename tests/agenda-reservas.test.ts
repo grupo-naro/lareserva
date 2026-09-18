@@ -178,3 +178,73 @@ describe("agenda/service — crearReserva", () => {
     expect(segunda.id).toBeDefined()
   })
 })
+
+import { listReservasPorDia, cancelarReserva } from "@/features/agenda/service"
+
+describe("agenda/service — listado y cancelación", () => {
+  it("lista las reservas confirmadas de un día, con su espacio incluido", async () => {
+    await crearReserva({
+      espacioId,
+      fechaInicio: fecha(20),
+      fechaFin: fecha(23),
+      clienteNombre: "Juan",
+      usuarioCreacionId: usuarioId,
+    })
+
+    const reservas = await listReservasPorDia({ fecha: fecha(0) })
+    expect(reservas).toHaveLength(1)
+    expect(reservas[0].clienteNombre).toBe("Juan")
+    expect(reservas[0].espacio.nombre).toBe("Quincho")
+  })
+
+  it("no lista reservas de otro día", async () => {
+    await crearReserva({
+      espacioId,
+      fechaInicio: fecha(20),
+      fechaFin: fecha(23),
+      clienteNombre: "Juan",
+      usuarioCreacionId: usuarioId,
+    })
+
+    const reservas = await listReservasPorDia({ fecha: fecha(0, 16) })
+    expect(reservas).toHaveLength(0)
+  })
+
+  it("incluye una reserva que empieza el día anterior y cruza medianoche", async () => {
+    await crearReserva({
+      espacioId,
+      fechaInicio: new Date(2026, 9, 14, 22, 0, 0, 0),
+      fechaFin: new Date(2026, 9, 15, 2, 0, 0, 0),
+      clienteNombre: "Trasnoche",
+      usuarioCreacionId: usuarioId,
+    })
+
+    const reservas = await listReservasPorDia({ fecha: fecha(0) })
+    expect(reservas.map((r) => r.clienteNombre)).toEqual(["Trasnoche"])
+  })
+
+  it("cancela una reserva y deja de listarse, liberando el horario", async () => {
+    const reserva = await crearReserva({
+      espacioId,
+      fechaInicio: fecha(20),
+      fechaFin: fecha(23),
+      clienteNombre: "Juan",
+      usuarioCreacionId: usuarioId,
+    })
+
+    const cancelada = await cancelarReserva(reserva.id)
+    expect(cancelada.estado).toBe("cancelada")
+
+    const reservas = await listReservasPorDia({ fecha: fecha(0) })
+    expect(reservas).toHaveLength(0)
+
+    const nueva = await crearReserva({
+      espacioId,
+      fechaInicio: fecha(20),
+      fechaFin: fecha(23),
+      clienteNombre: "Segundo",
+      usuarioCreacionId: usuarioId,
+    })
+    expect(nueva.id).toBeDefined()
+  })
+})
