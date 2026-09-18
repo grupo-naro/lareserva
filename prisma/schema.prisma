@@ -26,6 +26,39 @@ model Usuario {
   cajaTurnosAbiertos CajaTurno[]       @relation("CajaApertura")
   cajaTurnosCerrados CajaTurno[]       @relation("CajaCierre")
   cajaMovimientos    CajaMovimiento[]
+  reservasCreadas    Reserva[]
+}
+
+model Espacio {
+  id        String   @id @default(cuid())
+  nombre    String
+  activo    Boolean  @default(true)
+  orden     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  reservas Reserva[]
+}
+
+enum EstadoReserva {
+  confirmada
+  cancelada
+}
+
+model Reserva {
+  id                String        @id @default(cuid())
+  espacioId         String
+  espacio           Espacio       @relation(fields: [espacioId], references: [id])
+  fechaInicio       DateTime
+  fechaFin          DateTime
+  clienteNombre     String
+  clienteTelefono   String?
+  estado            EstadoReserva @default(confirmada)
+  notas             String?
+  usuarioCreacionId String
+  usuarioCreacion   Usuario       @relation(fields: [usuarioCreacionId], references: [id])
+  createdAt         DateTime      @default(now())
+
+  @@index([espacioId, fechaInicio])
 }
 
 model Producto {
