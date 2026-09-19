@@ -105,6 +105,12 @@ export function cancelarReserva(id: string) {
   return prisma.reserva.update({ where: { id }, data: { estado: "cancelada" } })
 }
 
+export function contarReservasFuturasDeEspacio(espacioId: string) {
+  return prisma.reserva.count({
+    where: { espacioId, estado: "confirmada", fechaFin: { gt: new Date() } },
+  })
+}
+
 export async function contarReservasPorDiaEnMes({
   anio,
   mes,

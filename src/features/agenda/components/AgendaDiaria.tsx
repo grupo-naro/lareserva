@@ -4,7 +4,7 @@ import { useState } from "react"
 import type { Espacio } from "@prisma/client"
 import { ReservaModal, type ModalReserva, type ReservaConEspacio } from "./ReservaModal"
 
-const HORA_INICIO = 8
+const HORA_INICIO = 0
 const HORA_FIN = 24
 const PX_POR_HORA = 48
 

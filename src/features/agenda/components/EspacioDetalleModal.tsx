@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import type { Espacio } from "@prisma/client"
-import { actualizarEspacioAction } from "../actions"
+import { actualizarEspacioAction, contarReservasFuturasDeEspacioAction } from "../actions"
 
 export function EspacioDetalleModal({ espacio, onClose }: { espacio: Espacio; onClose: () => void }) {
   const router = useRouter()
@@ -24,7 +24,11 @@ export function EspacioDetalleModal({ espacio, onClose }: { espacio: Espacio; on
     setError(null)
     startTransition(async () => {
       try {
-        await actualizarEspacioAction(espacio.id, { nombre, orden: Number(orden) })
+        const resultado = await actualizarEspacioAction(espacio.id, { nombre, orden: Number(orden) })
+        if (!resultado.ok) {
+          setError(resultado.error)
+          return
+        }
         router.refresh()
         onClose()
       } catch (e) {
@@ -33,12 +37,23 @@ export function EspacioDetalleModal({ espacio, onClose }: { espacio: Espacio; on
     })
   }
 
-  function alternarActivo() {
-    if (!window.confirm(`¿${espacio.activo ? "Desactivar" : "Reactivar"} "${espacio.nombre}"?`)) return
+  async function alternarActivo() {
+    let mensaje = `¿${espacio.activo ? "Desactivar" : "Reactivar"} "${espacio.nombre}"?`
+    if (espacio.activo) {
+      const cantidad = await contarReservasFuturasDeEspacioAction(espacio.id)
+      if (cantidad > 0) {
+        mensaje = `"${espacio.nombre}" tiene ${cantidad} reserva${cantidad === 1 ? "" : "s"} confirmada${cantidad === 1 ? "" : "s"} a futuro. Si lo desactivás, esas reservas van a quedar sin poder cancelarse desde la agenda hasta que reactives el espacio. ¿Desactivar igual?`
+      }
+    }
+    if (!window.confirm(mensaje)) return
     setError(null)
     startTransition(async () => {
       try {
-        await actualizarEspacioAction(espacio.id, { activo: !espacio.activo })
+        const resultado = await actualizarEspacioAction(espacio.id, { activo: !espacio.activo })
+        if (!resultado.ok) {
+          setError(resultado.error)
+          return
+        }
         router.refresh()
         onClose()
       } catch (e) {

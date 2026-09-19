@@ -177,6 +177,33 @@ describe("agenda/service — crearReserva", () => {
     })
     expect(segunda.id).toBeDefined()
   })
+
+  it("bajo dos intentos simultáneos para el mismo horario, solo uno se confirma", async () => {
+    const resultados = await Promise.allSettled([
+      crearReserva({
+        espacioId,
+        fechaInicio: fecha(20),
+        fechaFin: fecha(23),
+        clienteNombre: "Primero",
+        usuarioCreacionId: usuarioId,
+      }),
+      crearReserva({
+        espacioId,
+        fechaInicio: fecha(20),
+        fechaFin: fecha(23),
+        clienteNombre: "Segundo",
+        usuarioCreacionId: usuarioId,
+      }),
+    ])
+
+    const cumplidas = resultados.filter((r) => r.status === "fulfilled")
+    const rechazadas = resultados.filter((r) => r.status === "rejected")
+    expect(cumplidas).toHaveLength(1)
+    expect(rechazadas).toHaveLength(1)
+
+    const enBaseDeDatos = await prisma.reserva.count({ where: { espacioId, estado: "confirmada" } })
+    expect(enBaseDeDatos).toBe(1)
+  })
 })
 
 import { listReservasPorDia, cancelarReserva } from "@/features/agenda/service"

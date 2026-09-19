@@ -46,7 +46,7 @@ export function ReservaModal({
     setError(null)
     startTransition(async () => {
       try {
-        await crearReservaAction({
+        const resultado = await crearReservaAction({
           espacioId,
           fechaInicio: new Date(fechaInicio),
           fechaFin: new Date(fechaFin),
@@ -54,6 +54,10 @@ export function ReservaModal({
           clienteTelefono: clienteTelefono || undefined,
           notas: notas || undefined,
         })
+        if (!resultado.ok) {
+          setError(resultado.error)
+          return
+        }
         router.refresh()
         onClose()
       } catch (e) {
@@ -68,7 +72,11 @@ export function ReservaModal({
     setError(null)
     startTransition(async () => {
       try {
-        await cancelarReservaAction(modal.reserva.id)
+        const resultado = await cancelarReservaAction(modal.reserva.id)
+        if (!resultado.ok) {
+          setError(resultado.error)
+          return
+        }
         router.refresh()
         onClose()
       } catch (e) {

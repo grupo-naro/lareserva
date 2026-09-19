@@ -14,10 +14,14 @@ export function EspacioForm() {
     setError(null)
     startTransition(async () => {
       try {
-        await crearEspacioAction({
+        const resultado = await crearEspacioAction({
           nombre: String(formData.get("nombre")),
           orden: formData.get("orden") ? Number(formData.get("orden")) : undefined,
         })
+        if (!resultado.ok) {
+          setError(resultado.error)
+          return
+        }
         formRef.current?.reset()
         router.refresh()
       } catch (e) {
