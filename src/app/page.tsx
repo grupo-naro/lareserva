@@ -31,6 +31,15 @@ export default async function HomePage() {
             Sumar consumos durante el turno y cobrar al cierre.
           </p>
         </Link>
+        <Link
+          href="/agenda"
+          className="rounded-xl border border-line bg-surface p-6 transition-colors hover:border-action"
+        >
+          <h2 className="text-base font-semibold text-ink">Agenda</h2>
+          <p className="mt-1 text-sm text-ink-muted">
+            Reservar y consultar los espacios del complejo.
+          </p>
+        </Link>
       </div>
 
       {esAdmin && (
@@ -51,6 +60,15 @@ export default async function HomePage() {
             <h2 className="text-sm font-medium text-ink">Caja</h2>
             <p className="mt-0.5 text-xs text-ink-muted">
               Apertura, egresos y cierre del turno.
+            </p>
+          </Link>
+          <Link
+            href="/admin/espacios"
+            className="rounded-lg border border-line bg-canvas p-4 transition-colors hover:border-action"
+          >
+            <h2 className="text-sm font-medium text-ink">Espacios</h2>
+            <p className="mt-0.5 text-xs text-ink-muted">
+              Alta y baja de espacios reservables del complejo.
             </p>
           </Link>
         </div>

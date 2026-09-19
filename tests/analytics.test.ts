@@ -1,7 +1,15 @@
 import { describe, it, expect, beforeEach } from "vitest"
 import { prisma } from "@/lib/prisma"
 import { crearVentaDirecta, abrirComanda, agregarItemComanda, cerrarComanda } from "@/features/comandas/service"
-import { getVentasPorDia, getTopProductos, getVentasPorMedioPago } from "@/features/analytics/service"
+import { crearEspacio, crearReserva, cancelarReserva } from "@/features/agenda/service"
+import {
+  getVentasPorDia,
+  getTopProductos,
+  getVentasPorMedioPago,
+  getReservasPorDia,
+  getOcupacionPorEspacio,
+  getTasaCancelacion,
+} from "@/features/analytics/service"
 
 let usuarioId: string
 let cervezaId: string
@@ -106,5 +114,110 @@ describe("analytics/service", () => {
 
     const ventas = await getVentasPorDia({ desde: anteAyer, hasta: ayer })
     expect(ventas).toHaveLength(0)
+  })
+})
+
+describe("analytics/service — eventos (reservas)", () => {
+  function enUnosDias(dias: number, horas = 20) {
+    const d = new Date()
+    d.setDate(d.getDate() + dias)
+    d.setHours(horas, 0, 0, 0)
+    return d
+  }
+
+  it("cuenta reservas creadas por día", async () => {
+    const quincho = await crearEspacio({ nombre: "Quincho" })
+    await crearReserva({
+      espacioId: quincho.id,
+      fechaInicio: enUnosDias(3),
+      fechaFin: enUnosDias(3, 23),
+      clienteNombre: "Juan",
+      usuarioCreacionId: usuarioId,
+    })
+    await crearReserva({
+      espacioId: quincho.id,
+      fechaInicio: enUnosDias(5),
+      fechaFin: enUnosDias(5, 23),
+      clienteNombre: "Ana",
+      usuarioCreacionId: usuarioId,
+    })
+
+    const porDia = await getReservasPorDia(rangoHoy())
+    expect(porDia).toHaveLength(1)
+    expect(porDia[0].cantidad).toBe(2)
+  })
+
+  it("no cuenta reservas creadas fuera del rango", async () => {
+    const quincho = await crearEspacio({ nombre: "Quincho" })
+    await crearReserva({
+      espacioId: quincho.id,
+      fechaInicio: enUnosDias(3),
+      fechaFin: enUnosDias(3, 23),
+      clienteNombre: "Juan",
+      usuarioCreacionId: usuarioId,
+    })
+
+    const ayer = new Date()
+    ayer.setDate(ayer.getDate() - 2)
+    const anteAyer = new Date()
+    anteAyer.setDate(anteAyer.getDate() - 3)
+
+    const porDia = await getReservasPorDia({ desde: anteAyer, hasta: ayer })
+    expect(porDia).toHaveLength(0)
+  })
+
+  it("rankea espacios por cantidad de reservas cuyo evento cae en el rango", async () => {
+    const quincho = await crearEspacio({ nombre: "Quincho" })
+    const cancha = await crearEspacio({ nombre: "Cancha" })
+
+    await crearReserva({
+      espacioId: quincho.id,
+      fechaInicio: enUnosDias(2),
+      fechaFin: enUnosDias(2, 23),
+      clienteNombre: "Juan",
+      usuarioCreacionId: usuarioId,
+    })
+    await crearReserva({
+      espacioId: quincho.id,
+      fechaInicio: enUnosDias(4),
+      fechaFin: enUnosDias(4, 23),
+      clienteNombre: "Ana",
+      usuarioCreacionId: usuarioId,
+    })
+    await crearReserva({
+      espacioId: cancha.id,
+      fechaInicio: enUnosDias(1),
+      fechaFin: enUnosDias(1, 21),
+      clienteNombre: "Pedro",
+      usuarioCreacionId: usuarioId,
+    })
+
+    const rango = { desde: new Date(), hasta: enUnosDias(30) }
+    const ocupacion = await getOcupacionPorEspacio(rango, 10)
+    expect(ocupacion[0]).toMatchObject({ nombre: "Quincho", cantidad: 2 })
+    expect(ocupacion[1]).toMatchObject({ nombre: "Cancha", cantidad: 1 })
+  })
+
+  it("calcula confirmadas vs. canceladas entre las reservas creadas en el rango", async () => {
+    const quincho = await crearEspacio({ nombre: "Quincho" })
+    await crearReserva({
+      espacioId: quincho.id,
+      fechaInicio: enUnosDias(3),
+      fechaFin: enUnosDias(3, 23),
+      clienteNombre: "Juan",
+      usuarioCreacionId: usuarioId,
+    })
+    const paraCancelar = await crearReserva({
+      espacioId: quincho.id,
+      fechaInicio: enUnosDias(5),
+      fechaFin: enUnosDias(5, 23),
+      clienteNombre: "Ana",
+      usuarioCreacionId: usuarioId,
+    })
+    await cancelarReserva(paraCancelar.id)
+
+    const tasa = await getTasaCancelacion(rangoHoy())
+    expect(tasa.confirmadas).toBe(1)
+    expect(tasa.canceladas).toBe(1)
   })
 })

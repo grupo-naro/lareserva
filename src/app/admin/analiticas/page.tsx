@@ -1,9 +1,19 @@
 import Link from "next/link"
 import { AppShell } from "@/features/shell/AppShell"
-import { getVentasPorDia, getTopProductos, getVentasPorMedioPago } from "@/features/analytics/service"
+import {
+  getVentasPorDia,
+  getTopProductos,
+  getVentasPorMedioPago,
+  getReservasPorDia,
+  getOcupacionPorEspacio,
+  getTasaCancelacion,
+} from "@/features/analytics/service"
 import { VentasPorDiaChart } from "@/features/analytics/components/VentasPorDiaChart"
 import { TopProductosList } from "@/features/analytics/components/TopProductosList"
 import { MediosPagoTiles } from "@/features/analytics/components/MediosPagoTiles"
+import { ReservasPorDiaChart } from "@/features/analytics/components/ReservasPorDiaChart"
+import { OcupacionEspaciosList } from "@/features/analytics/components/OcupacionEspaciosList"
+import { CancelacionesTiles } from "@/features/analytics/components/CancelacionesTiles"
 import { formatCentavos } from "@/lib/format"
 
 const RANGOS = {
@@ -45,15 +55,20 @@ export default async function AnaliticasPage({
   const rangoKey: RangoKey = esRangoKey(rango) ? rango : "7d"
   const { desde, hasta } = calcularRango(rangoKey)
 
-  const [ventasPorDia, topProductos, ventasPorMedioPago] = await Promise.all([
-    getVentasPorDia({ desde, hasta }),
-    getTopProductos({ desde, hasta }, 8),
-    getVentasPorMedioPago({ desde, hasta }),
-  ])
+  const [ventasPorDia, topProductos, ventasPorMedioPago, reservasPorDia, ocupacionPorEspacio, tasaCancelacion] =
+    await Promise.all([
+      getVentasPorDia({ desde, hasta }),
+      getTopProductos({ desde, hasta }, 8),
+      getVentasPorMedioPago({ desde, hasta }),
+      getReservasPorDia({ desde, hasta }),
+      getOcupacionPorEspacio({ desde, hasta }, 8),
+      getTasaCancelacion({ desde, hasta }),
+    ])
 
   const totalCentavos = ventasPorDia.reduce((acc, v) => acc + v.totalCentavos, 0)
   const cantidadVentas = ventasPorDia.reduce((acc, v) => acc + v.cantidadVentas, 0)
   const ticketPromedioCentavos = cantidadVentas > 0 ? Math.round(totalCentavos / cantidadVentas) : 0
+  const cantidadReservas = reservasPorDia.reduce((acc, r) => acc + r.cantidad, 0)
 
   return (
     <AppShell requireRole="admin">
@@ -95,6 +110,32 @@ export default async function AnaliticasPage({
         <div className="rounded-xl border border-line bg-surface p-4">
           <h2 className="mb-3 text-sm font-semibold text-ink">Medios de pago</h2>
           <MediosPagoTiles ventas={ventasPorMedioPago} />
+        </div>
+      </div>
+
+      <h2 className="mb-3 mt-8 text-lg font-semibold tracking-tight text-ink">Eventos</h2>
+
+      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <StatTile label="Reservas cargadas" valor={String(cantidadReservas)} />
+        <StatTile
+          label="Canceladas"
+          valor={`${tasaCancelacion.canceladas} de ${tasaCancelacion.confirmadas + tasaCancelacion.canceladas}`}
+        />
+      </div>
+
+      <div className="mb-6 rounded-xl border border-line bg-surface p-4">
+        <h3 className="mb-3 text-sm font-semibold text-ink">Reservas por día</h3>
+        <ReservasPorDiaChart reservas={reservasPorDia} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="rounded-xl border border-line bg-surface p-4">
+          <h3 className="mb-3 text-sm font-semibold text-ink">Espacios más reservados</h3>
+          <OcupacionEspaciosList espacios={ocupacionPorEspacio} />
+        </div>
+        <div className="rounded-xl border border-line bg-surface p-4">
+          <h3 className="mb-3 text-sm font-semibold text-ink">Confirmadas vs. canceladas</h3>
+          <CancelacionesTiles tasa={tasaCancelacion} />
         </div>
       </div>
     </AppShell>
