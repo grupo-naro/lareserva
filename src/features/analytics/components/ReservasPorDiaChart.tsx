@@ -30,5 +30,6 @@ export function ReservasPorDiaChart({ reservas }: { reservas: ReservaPorDia[] })
         )
       })}
     </div>
+    
   )
 }
