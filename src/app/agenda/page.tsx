@@ -3,6 +3,7 @@ import { AppShell } from "@/features/shell/AppShell"
 import { listEspacios, listReservasPorDia } from "@/features/agenda/service"
 import { AgendaDiaria } from "@/features/agenda/components/AgendaDiaria"
 import { SelectorFecha } from "@/features/agenda/components/SelectorFecha"
+import { NuevoEventoBoton } from "@/features/agenda/components/NuevoEventoBoton"
 
 function formatFechaYMD(d: Date) {
   const pad = (n: number) => String(n).padStart(2, "0")
@@ -52,6 +53,7 @@ export default async function AgendaPage({
             Siguiente →
           </Link>
           <SelectorFecha fecha={fechaYMD} />
+          <NuevoEventoBoton espacios={espacios} fecha={fechaYMD} />
           <Link href="/agenda/mes" className="rounded-lg border border-line px-3 py-1.5 text-sm text-ink hover:bg-canvas">
             Vista mes
           </Link>
