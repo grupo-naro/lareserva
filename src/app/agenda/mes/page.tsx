@@ -2,6 +2,21 @@ import Link from "next/link"
 import { AppShell } from "@/features/shell/AppShell"
 import { contarReservasPorDiaEnMes } from "@/features/agenda/service"
 
+const MESES = [
+  "Enero",
+  "Febrero",
+  "Marzo",
+  "Abril",
+  "Mayo",
+  "Junio",
+  "Julio",
+  "Agosto",
+  "Septiembre",
+  "Octubre",
+  "Noviembre",
+  "Diciembre",
+]
+
 function pad(n: number) {
   return String(n).padStart(2, "0")
 }
@@ -28,12 +43,13 @@ export default async function AgendaMesPage({
 
   const mesAnterior = mes === 1 ? { anio: anio - 1, mes: 12 } : { anio, mes: mes - 1 }
   const mesSiguiente = mes === 12 ? { anio: anio + 1, mes: 1 } : { anio, mes: mes + 1 }
+  const hoyYMD = `${hoy.getFullYear()}-${pad(hoy.getMonth() + 1)}-${pad(hoy.getDate())}`
 
   return (
     <AppShell>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold tracking-tight text-ink">
-          Agenda — {anio}-{pad(mes)}
+          Agenda — {MESES[mes - 1]} {anio}
         </h1>
         <div className="flex items-center gap-2">
           <Link
@@ -61,13 +77,26 @@ export default async function AgendaMesPage({
           if (dia === null) return <div key={`vacio-${i}`} />
           const fechaYMD = `${anio}-${pad(mes)}-${pad(dia)}`
           const cantidad = conteo.get(fechaYMD) ?? 0
+          const esHoy = fechaYMD === hoyYMD
           return (
             <Link
               key={fechaYMD}
               href={`/agenda?fecha=${fechaYMD}`}
-              className="flex h-16 flex-col rounded-lg border border-line bg-surface p-2 hover:border-action"
+              className={
+                esHoy
+                  ? "flex h-16 flex-col rounded-lg border-2 border-action bg-action/5 p-2 hover:border-action"
+                  : "flex h-16 flex-col rounded-lg border border-line bg-surface p-2 hover:border-action"
+              }
             >
-              <span className="text-sm text-ink">{dia}</span>
+              <span
+                className={
+                  esHoy
+                    ? "flex h-5 w-5 items-center justify-center rounded-full bg-action text-xs font-semibold text-white"
+                    : "text-sm text-ink"
+                }
+              >
+                {dia}
+              </span>
               {cantidad > 0 && (
                 <span className="mt-auto text-xs text-action">
                   {cantidad} reserva{cantidad === 1 ? "" : "s"}

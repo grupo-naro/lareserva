@@ -3,6 +3,10 @@ export interface NavLink {
   label: string
   descripcion: string
   adminOnly?: boolean
+  // Prefijo contra el que se resuelve el resaltado de "activo" en el menú,
+  // para links cuyo destino (href) no es la raíz de la sección que cubren
+  // (ej. Agenda linkea a la vista mes pero también cubre /agenda/:fecha).
+  activeMatch?: string
 }
 
 export interface NavGroupDef {
@@ -42,7 +46,12 @@ export const NAV_GROUPS: NavGroupDef[] = [
   {
     label: "Eventos",
     items: [
-      { href: "/agenda", label: "Agenda", descripcion: "Reservar y consultar los espacios del complejo." },
+      {
+        href: "/agenda/mes",
+        label: "Agenda",
+        descripcion: "Reservar y consultar los espacios del complejo.",
+        activeMatch: "/agenda",
+      },
       {
         href: "/admin/espacios",
         label: "Espacios",

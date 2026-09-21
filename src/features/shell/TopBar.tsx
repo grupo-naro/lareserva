@@ -5,17 +5,18 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { logoutAction } from "./actions"
-import { NAV_GROUPS, type NavGroupDef } from "./nav-groups"
+import { NAV_GROUPS, type NavGroupDef, type NavLink } from "./nav-groups"
 
-function esActivo(pathname: string, href: string) {
-  return pathname === href || pathname.startsWith(href + "/")
+function esActivo(pathname: string, item: NavLink) {
+  const prefijo = item.activeMatch ?? item.href
+  return pathname === prefijo || pathname.startsWith(prefijo + "/")
 }
 
 function NavGroup({ grupo, rol, pathname }: { grupo: NavGroupDef; rol: "admin" | "cajero"; pathname: string }) {
   const [abierto, setAbierto] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const items = grupo.items.filter((item) => !item.adminOnly || rol === "admin")
-  const grupoActivo = items.some((item) => esActivo(pathname, item.href))
+  const grupoActivo = items.some((item) => esActivo(pathname, item))
 
   useEffect(() => {
     function onClickFuera(e: MouseEvent) {
@@ -46,7 +47,7 @@ function NavGroup({ grupo, rol, pathname }: { grupo: NavGroupDef; rol: "admin" |
               href={item.href}
               onClick={() => setAbierto(false)}
               className={
-                esActivo(pathname, item.href)
+                esActivo(pathname, item)
                   ? "block px-3 py-2 text-sm font-medium text-action"
                   : "block px-3 py-2 text-sm text-ink hover:bg-canvas"
               }
