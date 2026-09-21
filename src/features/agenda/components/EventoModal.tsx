@@ -11,20 +11,39 @@ interface PataForm {
   fechaFin: string
 }
 
-function sumarHora(valorLocal: string) {
-  const d = new Date(valorLocal)
-  d.setHours(d.getHours() + 1)
+function aValorInputLocal(d: Date) {
   const pad = (n: number) => String(n).padStart(2, "0")
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-function pataVacia(fecha: string, espacios: Espacio[], desde?: string): PataForm {
-  const fechaInicio = desde ?? `${fecha}T14:00`
-  return {
-    espacioId: espacios[0]?.id ?? "",
-    fechaInicio,
-    fechaFin: sumarHora(fechaInicio),
-  }
+// Reparte el rango [inicio, fin) en partes iguales y consecutivas, una por
+// cada espacio, en el orden en que se seleccionaron. El resto de la
+// división (en minutos) se reparte de a un minuto entre las primeras patas,
+// así la suma da siempre exacto el fin del evento, sin arrastrar redondeos.
+function calcularPatas(espacioIds: string[], inicioLocal: string, finLocal: string): PataForm[] {
+  if (espacioIds.length === 0) return []
+
+  const inicioMs = new Date(inicioLocal).getTime()
+  const finMs = new Date(finLocal).getTime()
+  if (!Number.isFinite(inicioMs) || !Number.isFinite(finMs) || finMs <= inicioMs) return []
+
+  const totalMin = Math.round((finMs - inicioMs) / 60000)
+  const n = espacioIds.length
+  const minutosBase = Math.floor(totalMin / n)
+  const resto = totalMin % n
+
+  let cursorMs = inicioMs
+  return espacioIds.map((espacioId, indice) => {
+    const duracionMin = minutosBase + (indice < resto ? 1 : 0)
+    const legInicioMs = cursorMs
+    const legFinMs = cursorMs + duracionMin * 60000
+    cursorMs = legFinMs
+    return {
+      espacioId,
+      fechaInicio: aValorInputLocal(new Date(legInicioMs)),
+      fechaFin: aValorInputLocal(new Date(legFinMs)),
+    }
+  })
 }
 
 export function EventoModal({
@@ -43,19 +62,31 @@ export function EventoModal({
   const [nombre, setNombre] = useState("")
   const [clienteTelefono, setClienteTelefono] = useState("")
   const [notas, setNotas] = useState("")
-  const [patas, setPatas] = useState<PataForm[]>([pataVacia(fecha, espacios)])
+  const [eventoInicio, setEventoInicio] = useState(`${fecha}T14:00`)
+  const [eventoFin, setEventoFin] = useState(`${fecha}T15:00`)
+  const [espacioIds, setEspacioIds] = useState<string[]>([])
+  const [patas, setPatas] = useState<PataForm[]>([])
+
+  function alternarEspacio(espacioId: string) {
+    const nuevos = espacioIds.includes(espacioId)
+      ? espacioIds.filter((id) => id !== espacioId)
+      : [...espacioIds, espacioId]
+    setEspacioIds(nuevos)
+    setPatas(calcularPatas(nuevos, eventoInicio, eventoFin))
+  }
+
+  function actualizarEventoInicio(valor: string) {
+    setEventoInicio(valor)
+    setPatas(calcularPatas(espacioIds, valor, eventoFin))
+  }
+
+  function actualizarEventoFin(valor: string) {
+    setEventoFin(valor)
+    setPatas(calcularPatas(espacioIds, eventoInicio, valor))
+  }
 
   function actualizarPata(indice: number, cambios: Partial<PataForm>) {
     setPatas((actuales) => actuales.map((p, i) => (i === indice ? { ...p, ...cambios } : p)))
-  }
-
-  function agregarPata() {
-    const ultima = patas[patas.length - 1]
-    setPatas((actuales) => [...actuales, pataVacia(fecha, espacios, ultima?.fechaFin)])
-  }
-
-  function quitarPata(indice: number) {
-    setPatas((actuales) => actuales.filter((_, i) => i !== indice))
   }
 
   function confirmar() {
@@ -112,55 +143,76 @@ export function EventoModal({
             rows={2}
             className="w-full rounded-lg border border-line px-3 py-2 text-sm text-ink outline-none focus:border-action"
           />
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-ink-muted">Inicio del evento</label>
+              <input
+                type="datetime-local"
+                value={eventoInicio}
+                onChange={(e) => actualizarEventoInicio(e.target.value)}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm text-ink outline-none focus:border-action"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-ink-muted">Fin del evento</label>
+              <input
+                type="datetime-local"
+                value={eventoFin}
+                onChange={(e) => actualizarEventoFin(e.target.value)}
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm text-ink outline-none focus:border-action"
+              />
+            </div>
+          </div>
         </div>
 
-        <p className="mb-2 text-xs font-medium text-ink-muted">Espacios y horarios</p>
-        <div className="mb-4 space-y-2">
-          {patas.map((pata, indice) => (
-            <div key={indice} className="flex items-center gap-2">
-              <select
-                value={pata.espacioId}
-                onChange={(e) => actualizarPata(indice, { espacioId: e.target.value })}
-                className="rounded-lg border border-line bg-surface px-2 py-2 text-sm text-ink outline-none focus:border-action"
-              >
-                {espacios.map((espacio) => (
-                  <option key={espacio.id} value={espacio.id}>
-                    {espacio.nombre}
-                  </option>
-                ))}
-              </select>
+        <p className="mb-2 text-xs font-medium text-ink-muted">
+          Espacios (tildalos en el orden en que se van a usar)
+        </p>
+        <div className="mb-4 grid grid-cols-2 gap-1">
+          {espacios.map((espacio) => (
+            <label key={espacio.id} className="flex items-center gap-2 text-sm text-ink">
               <input
-                type="datetime-local"
-                value={pata.fechaInicio}
-                onChange={(e) => actualizarPata(indice, { fechaInicio: e.target.value })}
-                className="rounded-lg border border-line px-2 py-2 text-sm text-ink outline-none focus:border-action"
+                type="checkbox"
+                checked={espacioIds.includes(espacio.id)}
+                onChange={() => alternarEspacio(espacio.id)}
+                className="rounded border-line"
               />
-              <input
-                type="datetime-local"
-                value={pata.fechaFin}
-                onChange={(e) => actualizarPata(indice, { fechaFin: e.target.value })}
-                className="rounded-lg border border-line px-2 py-2 text-sm text-ink outline-none focus:border-action"
-              />
-              {patas.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => quitarPata(indice)}
-                  className="shrink-0 rounded-lg border border-line px-2 py-2 text-xs text-ink-muted hover:bg-canvas"
-                >
-                  Quitar
-                </button>
-              )}
-            </div>
+              {espacio.nombre}
+            </label>
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={agregarPata}
-          className="mb-4 rounded-lg border border-line px-3 py-1.5 text-sm text-ink hover:bg-canvas"
-        >
-          + Agregar espacio/horario
-        </button>
+        {espacioIds.length > 0 && patas.length === 0 && (
+          <p className="mb-4 text-xs text-danger">El fin del evento debe ser posterior al inicio.</p>
+        )}
+
+        {patas.length > 0 && (
+          <div className="mb-4 space-y-2">
+            <p className="text-xs font-medium text-ink-muted">
+              Horario por espacio (calculado automático, se puede ajustar)
+            </p>
+            {patas.map((pata, indice) => {
+              const espacio = espacios.find((e) => e.id === pata.espacioId)
+              return (
+                <div key={pata.espacioId} className="flex items-center gap-2">
+                  <span className="w-28 shrink-0 truncate text-sm text-ink">{espacio?.nombre}</span>
+                  <input
+                    type="datetime-local"
+                    value={pata.fechaInicio}
+                    onChange={(e) => actualizarPata(indice, { fechaInicio: e.target.value })}
+                    className="flex-1 rounded-lg border border-line px-2 py-2 text-sm text-ink outline-none focus:border-action"
+                  />
+                  <input
+                    type="datetime-local"
+                    value={pata.fechaFin}
+                    onChange={(e) => actualizarPata(indice, { fechaFin: e.target.value })}
+                    className="flex-1 rounded-lg border border-line px-2 py-2 text-sm text-ink outline-none focus:border-action"
+                  />
+                </div>
+              )
+            })}
+          </div>
+        )}
 
         {error && <p className="mb-3 text-sm text-danger">{error}</p>}
 
@@ -175,7 +227,7 @@ export function EventoModal({
           <button
             type="button"
             onClick={confirmar}
-            disabled={isPending || !nombre || patas.some((p) => !p.espacioId)}
+            disabled={isPending || !nombre || patas.length === 0}
             className="flex-1 rounded-lg bg-action py-2 text-sm font-medium text-white hover:bg-action-hover disabled:opacity-50"
           >
             Guardar evento
