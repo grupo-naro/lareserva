@@ -4,8 +4,10 @@ import { useState } from "react"
 import type { Espacio } from "@prisma/client"
 import { ReservaModal, type ModalReserva, type ReservaConEspacio } from "./ReservaModal"
 
-const HORA_INICIO = 0
-const HORA_FIN = 24
+// Horario de atención: 14:00 a 01:00 del día siguiente (HORA_FIN pasa de 24,
+// Date.setHours lo hace rollear al día siguiente sin lógica extra).
+const HORA_INICIO = 14
+const HORA_FIN = 25
 const PX_POR_HORA = 48
 
 export function AgendaDiaria({
@@ -68,7 +70,7 @@ export function AgendaDiaria({
               style={{ height: PX_POR_HORA }}
               className="border-b border-line px-1 pt-1 text-right text-xs text-ink-muted"
             >
-              {String(hora).padStart(2, "0")}:00
+              {String(hora % 24).padStart(2, "0")}:00
             </div>
           ))}
         </div>
@@ -82,7 +84,7 @@ export function AgendaDiaria({
                 onClick={() => abrirNueva(espacio.id, hora)}
                 style={{ height: PX_POR_HORA }}
                 className="block w-full border-b border-line hover:bg-canvas"
-                aria-label={`Nueva reserva en ${espacio.nombre} a las ${hora}:00`}
+                aria-label={`Nueva reserva en ${espacio.nombre} a las ${String(hora % 24).padStart(2, "0")}:00`}
               />
             ))}
             {reservasDe(espacio.id).map((reserva) => {
