@@ -156,6 +156,9 @@ export async function crearEvento(input: CrearEventoInput) {
   if (input.patas.length === 0) {
     throw new Error("El evento necesita al menos un espacio y horario")
   }
+  if (input.patas.length > 20) {
+    throw new Error("Un evento no puede tener más de 20 espacios/horarios")
+  }
   for (const pata of input.patas) {
     if (pata.fechaFin <= pata.fechaInicio) {
       throw new Error("La fecha de fin debe ser posterior a la de inicio")
@@ -203,7 +206,7 @@ export async function crearEvento(input: CrearEventoInput) {
 
         return nuevoEvento
       },
-      { isolationLevel: "Serializable" }
+      { isolationLevel: "Serializable", timeout: 15000 }
     )
 
     return await prisma.evento.findUniqueOrThrow({
@@ -213,6 +216,9 @@ export async function crearEvento(input: CrearEventoInput) {
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2034") {
       throw new Error("Ese horario ya no está disponible, otra reserva lo tomó justo ahora")
+    }
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2028") {
+      throw new Error("La operación tardó demasiado, intentá de nuevo con menos espacios/horarios")
     }
     throw e
   }

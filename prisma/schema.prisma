@@ -78,6 +78,7 @@ model Reserva {
   createdAt         DateTime      @default(now())
 
   @@index([espacioId, fechaInicio])
+  @@index([eventoId])
 }
 
 model Producto {
