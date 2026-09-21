@@ -95,6 +95,21 @@ describe("agenda/service — crearEvento", () => {
       })
     ).rejects.toThrow(/fin/i)
   })
+
+  it("permite dos patas del mismo evento en el mismo espacio si no se superponen entre sí", async () => {
+    const evento = await crearEvento({
+      nombre: "Cumpleaños de Martín",
+      usuarioCreacionId: usuarioId,
+      patas: [
+        { espacioId: espacioAId, fechaInicio: fecha(16), fechaFin: fecha(17) },
+        { espacioId: espacioAId, fechaInicio: fecha(17), fechaFin: fecha(18) },
+      ],
+    })
+
+    expect(evento.reservas).toHaveLength(2)
+    expect(evento.reservas.every((r) => r.espacioId === espacioAId)).toBe(true)
+    expect(evento.reservas.every((r) => r.eventoId === evento.id)).toBe(true)
+  })
 })
 
 describe("agenda/service — cancelarEvento", () => {
