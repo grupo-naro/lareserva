@@ -16,6 +16,16 @@ function aValorInputLocal(d: Date) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+// El día de cada pata lo define el reparto automático; acá solo se edita la
+// hora (HH:MM), no hace falta mostrar ni tocar el selector de fecha completo.
+function horaDeValorLocal(valorLocal: string) {
+  return valorLocal.slice(11, 16)
+}
+
+function conNuevaHora(valorLocal: string, horaHHMM: string) {
+  return `${valorLocal.slice(0, 10)}T${horaHHMM}`
+}
+
 // Reparte el rango [inicio, fin) en partes iguales y consecutivas, una por
 // cada espacio, en el orden en que se seleccionaron. El resto de la
 // división (en minutos) se reparte de a un minuto entre las primeras patas,
@@ -194,19 +204,26 @@ export function EventoModal({
             {patas.map((pata, indice) => {
               const espacio = espacios.find((e) => e.id === pata.espacioId)
               return (
-                <div key={pata.espacioId} className="flex items-center gap-2">
-                  <span className="w-28 shrink-0 truncate text-sm text-ink">{espacio?.nombre}</span>
+                <div
+                  key={pata.espacioId}
+                  className="grid grid-cols-[6rem_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2"
+                >
+                  <span className="truncate text-sm text-ink">{espacio?.nombre}</span>
                   <input
-                    type="datetime-local"
-                    value={pata.fechaInicio}
-                    onChange={(e) => actualizarPata(indice, { fechaInicio: e.target.value })}
-                    className="flex-1 rounded-lg border border-line px-2 py-2 text-sm text-ink outline-none focus:border-action"
+                    type="time"
+                    value={horaDeValorLocal(pata.fechaInicio)}
+                    onChange={(e) =>
+                      actualizarPata(indice, { fechaInicio: conNuevaHora(pata.fechaInicio, e.target.value) })
+                    }
+                    className="w-full rounded-lg border border-line px-2 py-2 text-sm text-ink outline-none focus:border-action"
                   />
                   <input
-                    type="datetime-local"
-                    value={pata.fechaFin}
-                    onChange={(e) => actualizarPata(indice, { fechaFin: e.target.value })}
-                    className="flex-1 rounded-lg border border-line px-2 py-2 text-sm text-ink outline-none focus:border-action"
+                    type="time"
+                    value={horaDeValorLocal(pata.fechaFin)}
+                    onChange={(e) =>
+                      actualizarPata(indice, { fechaFin: conNuevaHora(pata.fechaFin, e.target.value) })
+                    }
+                    className="w-full rounded-lg border border-line px-2 py-2 text-sm text-ink outline-none focus:border-action"
                   />
                 </div>
               )
