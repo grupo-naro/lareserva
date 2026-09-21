@@ -96,7 +96,10 @@ export function listReservasPorDia({ fecha }: ListReservasPorDiaInput) {
       fechaInicio: { lte: hasta },
       fechaFin: { gte: desde },
     },
-    include: { espacio: true },
+    include: {
+      espacio: true,
+      evento: { include: { reservas: { include: { espacio: true } } } },
+    },
     orderBy: { fechaInicio: "asc" },
   })
 }
@@ -133,4 +136,91 @@ export async function contarReservasPorDiaEnMes({
     conteo.set(clave, (conteo.get(clave) ?? 0) + 1)
   }
   return conteo
+}
+
+export interface PataEventoInput {
+  espacioId: string
+  fechaInicio: Date
+  fechaFin: Date
+}
+
+export interface CrearEventoInput {
+  nombre: string
+  clienteTelefono?: string
+  notas?: string
+  usuarioCreacionId: string
+  patas: PataEventoInput[]
+}
+
+export async function crearEvento(input: CrearEventoInput) {
+  if (input.patas.length === 0) {
+    throw new Error("El evento necesita al menos un espacio y horario")
+  }
+  for (const pata of input.patas) {
+    if (pata.fechaFin <= pata.fechaInicio) {
+      throw new Error("La fecha de fin debe ser posterior a la de inicio")
+    }
+  }
+
+  try {
+    const evento = await prisma.$transaction(
+      async (tx) => {
+        const nuevoEvento = await tx.evento.create({
+          data: {
+            nombre: input.nombre,
+            clienteTelefono: input.clienteTelefono,
+            notas: input.notas,
+            usuarioCreacionId: input.usuarioCreacionId,
+          },
+        })
+
+        for (const pata of input.patas) {
+          const solapadas = await tx.reserva.findMany({
+            where: {
+              espacioId: pata.espacioId,
+              estado: "confirmada",
+              fechaInicio: { lt: pata.fechaFin },
+              fechaFin: { gt: pata.fechaInicio },
+            },
+          })
+          if (solapadas.length > 0) {
+            throw new Error(`Ese horario se superpone con la reserva de ${solapadas[0].clienteNombre}`)
+          }
+
+          await tx.reserva.create({
+            data: {
+              espacioId: pata.espacioId,
+              fechaInicio: pata.fechaInicio,
+              fechaFin: pata.fechaFin,
+              clienteNombre: input.nombre,
+              clienteTelefono: input.clienteTelefono,
+              notas: input.notas,
+              eventoId: nuevoEvento.id,
+              usuarioCreacionId: input.usuarioCreacionId,
+            },
+          })
+        }
+
+        return nuevoEvento
+      },
+      { isolationLevel: "Serializable" }
+    )
+
+    return await prisma.evento.findUniqueOrThrow({
+      where: { id: evento.id },
+      include: { reservas: { include: { espacio: true } } },
+    })
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2034") {
+      throw new Error("Ese horario ya no está disponible, otra reserva lo tomó justo ahora")
+    }
+    throw e
+  }
+}
+
+export function cancelarEvento(eventoId: string) {
+  return prisma.reserva.updateMany({
+    where: { eventoId, estado: "confirmada" },
+    data: { estado: "cancelada" },
+  })
 }
