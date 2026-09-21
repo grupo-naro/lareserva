@@ -2,10 +2,13 @@
 
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import type { Espacio, Reserva } from "@prisma/client"
-import { crearReservaAction, cancelarReservaAction } from "../actions"
+import type { Espacio, Evento, Reserva } from "@prisma/client"
+import { crearReservaAction, cancelarReservaAction, cancelarEventoAction } from "../actions"
 
-export type ReservaConEspacio = Reserva & { espacio: Espacio }
+export type ReservaConEspacio = Reserva & {
+  espacio: Espacio
+  evento: (Evento & { reservas: (Reserva & { espacio: Espacio })[] }) | null
+}
 
 export type ModalReserva =
   | { tipo: "nueva"; espacioId: string; fechaInicio: Date }
@@ -14,6 +17,11 @@ export type ModalReserva =
 function aValorInputLocal(d: Date) {
   const pad = (n: number) => String(n).padStart(2, "0")
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+function formatHora(d: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 export function ReservaModal({
@@ -30,6 +38,7 @@ export function ReservaModal({
   const [error, setError] = useState<string | null>(null)
 
   const esNueva = modal.tipo === "nueva"
+  const evento = modal.tipo === "detalle" ? modal.reserva.evento : null
   const fechaInicioDefault = esNueva ? modal.fechaInicio : modal.reserva.fechaInicio
   const fechaFinDefault = esNueva
     ? new Date(modal.fechaInicio.getTime() + 60 * 60 * 1000)
@@ -85,10 +94,31 @@ export function ReservaModal({
     })
   }
 
+  function cancelarEventoCompleto() {
+    if (!evento) return
+    if (!window.confirm(`¿Cancelar el evento "${evento.nombre}" (${evento.reservas.length} espacios)?`)) return
+    setError(null)
+    startTransition(async () => {
+      try {
+        const resultado = await cancelarEventoAction(evento.id)
+        if (!resultado.ok) {
+          setError(resultado.error)
+          return
+        }
+        router.refresh()
+        onClose()
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Error al cancelar el evento")
+      }
+    })
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-ink/40 p-4" onClick={onClose}>
       <div className="w-full max-w-md rounded-xl border border-line bg-surface p-5" onClick={(e) => e.stopPropagation()}>
-        <p className="mb-4 text-sm font-semibold text-ink">{esNueva ? "Nueva reserva" : "Detalle de la reserva"}</p>
+        <p className="mb-4 text-sm font-semibold text-ink">
+          {esNueva ? "Nueva reserva" : evento ? "Detalle del evento" : "Detalle de la reserva"}
+        </p>
 
         <div className="mb-4 space-y-2">
           <select
@@ -143,6 +173,17 @@ export function ReservaModal({
           />
         </div>
 
+        {evento && (
+          <div className="mb-4 space-y-1 rounded-lg border border-line bg-canvas p-3">
+            <p className="text-xs font-medium text-ink-muted">Espacios y horarios de este evento</p>
+            {evento.reservas.map((pata) => (
+              <p key={pata.id} className="text-sm text-ink">
+                {pata.espacio.nombre} — {formatHora(pata.fechaInicio)} a {formatHora(pata.fechaFin)}
+              </p>
+            ))}
+          </div>
+        )}
+
         {error && <p className="mb-3 text-sm text-danger">{error}</p>}
 
         <div className="flex gap-2">
@@ -161,6 +202,15 @@ export function ReservaModal({
               className="flex-1 rounded-lg bg-action py-2 text-sm font-medium text-white hover:bg-action-hover disabled:opacity-50"
             >
               Reservar
+            </button>
+          ) : evento ? (
+            <button
+              type="button"
+              onClick={cancelarEventoCompleto}
+              disabled={isPending}
+              className="flex-1 rounded-lg border border-danger py-2 text-sm font-medium text-danger hover:bg-danger/10 disabled:opacity-50"
+            >
+              Cancelar evento
             </button>
           ) : (
             <button

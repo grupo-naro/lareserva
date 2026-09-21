@@ -7,9 +7,12 @@ import {
   crearEspacio,
   actualizarEspacio,
   contarReservasFuturasDeEspacio,
+  crearEvento,
+  cancelarEvento,
   type CrearReservaInput,
   type CrearEspacioInput,
   type ActualizarEspacioInput,
+  type CrearEventoInput,
 } from "./service"
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string }
@@ -78,4 +81,28 @@ export async function actualizarEspacioAction(
 export async function contarReservasFuturasDeEspacioAction(espacioId: string) {
   await requireAdmin()
   return contarReservasFuturasDeEspacio(espacioId)
+}
+
+export async function crearEventoAction(
+  input: Omit<CrearEventoInput, "usuarioCreacionId">
+): Promise<ActionResult<Awaited<ReturnType<typeof crearEvento>>>> {
+  const usuario = await requireUsuario()
+  try {
+    const evento = await crearEvento({ ...input, usuarioCreacionId: usuario.id })
+    return { ok: true, data: evento }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Error al crear el evento" }
+  }
+}
+
+export async function cancelarEventoAction(
+  eventoId: string
+): Promise<ActionResult<Awaited<ReturnType<typeof cancelarEvento>>>> {
+  await requireUsuario()
+  try {
+    const resultado = await cancelarEvento(eventoId)
+    return { ok: true, data: resultado }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Error al cancelar el evento" }
+  }
 }
