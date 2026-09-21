@@ -31,6 +31,7 @@ model Usuario {
   cajaTurnosCerrados CajaTurno[]       @relation("CajaCierre")
   cajaMovimientos    CajaMovimiento[]
   reservasCreadas    Reserva[]
+  eventosCreados     Evento[]
 }
 
 model Espacio {
@@ -48,6 +49,18 @@ enum EstadoReserva {
   cancelada
 }
 
+model Evento {
+  id                String   @id @default(cuid())
+  nombre            String
+  clienteTelefono   String?
+  notas             String?
+  usuarioCreacionId String
+  usuarioCreacion   Usuario  @relation(fields: [usuarioCreacionId], references: [id])
+  createdAt         DateTime @default(now())
+
+  reservas Reserva[]
+}
+
 model Reserva {
   id                String        @id @default(cuid())
   espacioId         String
@@ -60,6 +73,8 @@ model Reserva {
   notas             String?
   usuarioCreacionId String
   usuarioCreacion   Usuario       @relation(fields: [usuarioCreacionId], references: [id])
+  eventoId          String?
+  evento            Evento?       @relation(fields: [eventoId], references: [id])
   createdAt         DateTime      @default(now())
 
   @@index([espacioId, fechaInicio])
