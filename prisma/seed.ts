@@ -16,6 +16,7 @@ async function main() {
       email,
       passwordHash,
       rol: "admin",
+      debeCambiarPassword: true,
     },
   })
 

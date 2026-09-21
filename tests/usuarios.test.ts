@@ -1,6 +1,11 @@
 import { describe, it, expect } from "vitest"
 import bcrypt from "bcryptjs"
-import { crearUsuario, actualizarUsuario, listUsuarios } from "@/features/usuarios/service"
+import {
+  crearUsuario,
+  actualizarUsuario,
+  cambiarPasswordPropia,
+  listUsuarios,
+} from "@/features/usuarios/service"
 
 describe("usuarios/service", () => {
   it("crea un usuario con la contraseña hasheada", async () => {
@@ -75,5 +80,35 @@ describe("usuarios/service", () => {
 
     const actualizado = await actualizarUsuario(admin1.id, { activo: false })
     expect(actualizado.activo).toBe(false)
+  })
+
+  it("marca que debe cambiar la contraseña al crear el usuario", async () => {
+    const usuario = await crearUsuario({ nombre: "Nuevo", email: "nuevo@lareserva.local", password: "abc12345", rol: "cajero" })
+    expect(usuario.debeCambiarPassword).toBe(true)
+  })
+
+  it("vuelve a marcar que debe cambiar la contraseña cuando el admin la resetea", async () => {
+    const usuario = await crearUsuario({ nombre: "Cajero", email: "reset@lareserva.local", password: "vieja1234", rol: "cajero" })
+    await cambiarPasswordPropia(usuario.id, "propia5678")
+
+    const reseteado = await actualizarUsuario(usuario.id, { password: "temporal999" })
+    expect(reseteado.debeCambiarPassword).toBe(true)
+  })
+
+  it("no toca el flag de cambio de contraseña cuando se actualizan otros campos", async () => {
+    const usuario = await crearUsuario({ nombre: "Cajero", email: "sinpass@lareserva.local", password: "abc12345", rol: "cajero" })
+    await cambiarPasswordPropia(usuario.id, "propia5678")
+
+    const actualizado = await actualizarUsuario(usuario.id, { nombre: "Nombre Nuevo" })
+    expect(actualizado.debeCambiarPassword).toBe(false)
+  })
+
+  it("cambiarPasswordPropia actualiza el hash y limpia el flag", async () => {
+    const usuario = await crearUsuario({ nombre: "Cajero", email: "propia@lareserva.local", password: "vieja1234", rol: "cajero" })
+    expect(usuario.debeCambiarPassword).toBe(true)
+
+    const actualizado = await cambiarPasswordPropia(usuario.id, "nuevaPropia123")
+    expect(actualizado.debeCambiarPassword).toBe(false)
+    expect(await bcrypt.compare("nuevaPropia123", actualizado.passwordHash)).toBe(true)
   })
 })

@@ -29,6 +29,7 @@ export async function crearUsuario(input: CrearUsuarioInput) {
         email: input.email,
         passwordHash,
         rol: input.rol,
+        debeCambiarPassword: true,
       },
     })
   } catch (e) {
@@ -67,7 +68,15 @@ export async function actualizarUsuario(id: string, input: ActualizarUsuarioInpu
       nombre: input.nombre,
       rol: input.rol,
       activo: input.activo,
-      ...(passwordHash ? { passwordHash } : {}),
+      ...(passwordHash ? { passwordHash, debeCambiarPassword: true } : {}),
     },
+  })
+}
+
+export async function cambiarPasswordPropia(usuarioId: string, nuevaPassword: string) {
+  const passwordHash = await bcrypt.hash(nuevaPassword, 10)
+  return prisma.usuario.update({
+    where: { id: usuarioId },
+    data: { passwordHash, debeCambiarPassword: false },
   })
 }

@@ -13,13 +13,17 @@ enum Rol {
 }
 
 model Usuario {
-  id           String   @id @default(cuid())
-  nombre       String
-  email        String   @unique
-  passwordHash String
-  rol          Rol
-  activo       Boolean  @default(true)
-  createdAt    DateTime @default(now())
+  id                  String   @id @default(cuid())
+  nombre              String
+  email               String   @unique
+  passwordHash        String
+  rol                 Rol
+  activo              Boolean  @default(true)
+  // Se pone en true cada vez que el admin fija la contraseña (alta o
+  // reset): la próxima vez que ese usuario inicie sesión, se lo obliga a
+  // elegir una propia antes de usar el resto de la app.
+  debeCambiarPassword Boolean  @default(false)
+  createdAt           DateTime @default(now())
 
   movimientosStock   MovimientoStock[]
   comandasAbiertas   Comanda[]
