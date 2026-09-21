@@ -1,10 +1,11 @@
 import Link from "next/link"
 import { auth } from "@/features/auth/auth"
 import { AppShell } from "@/features/shell/AppShell"
+import { NAV_GROUPS } from "@/features/shell/nav-groups"
 
 export default async function HomePage() {
   const session = await auth()
-  const esAdmin = session?.user.rol === "admin"
+  const rol = session?.user.rol ?? "cajero"
 
   return (
     <AppShell>
@@ -12,67 +13,32 @@ export default async function HomePage() {
         ¿Qué querés hacer?
       </h1>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Link
-          href="/pos"
-          className="rounded-xl border border-line bg-surface p-6 transition-colors hover:border-action"
-        >
-          <h2 className="text-base font-semibold text-ink">Venta directa</h2>
-          <p className="mt-1 text-sm text-ink-muted">
-            Cobrar en el momento, sin abrir una cuenta.
-          </p>
-        </Link>
-        <Link
-          href="/comandas"
-          className="rounded-xl border border-line bg-surface p-6 transition-colors hover:border-action"
-        >
-          <h2 className="text-base font-semibold text-ink">Cuentas abiertas</h2>
-          <p className="mt-1 text-sm text-ink-muted">
-            Sumar consumos durante el turno y cobrar al cierre.
-          </p>
-        </Link>
-        <Link
-          href="/agenda"
-          className="rounded-xl border border-line bg-surface p-6 transition-colors hover:border-action"
-        >
-          <h2 className="text-base font-semibold text-ink">Agenda</h2>
-          <p className="mt-1 text-sm text-ink-muted">
-            Reservar y consultar los espacios del complejo.
-          </p>
-        </Link>
-      </div>
+      <div className="flex flex-col gap-8">
+        {NAV_GROUPS.map((grupo) => {
+          const items = grupo.items.filter((item) => !item.adminOnly || rol === "admin")
+          if (items.length === 0) return null
 
-      {esAdmin && (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <Link
-            href="/admin/productos"
-            className="rounded-lg border border-line bg-canvas p-4 transition-colors hover:border-action"
-          >
-            <h2 className="text-sm font-medium text-ink">Productos y stock</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              Catálogo, precios y movimientos de stock.
-            </p>
-          </Link>
-          <Link
-            href="/admin/caja"
-            className="rounded-lg border border-line bg-canvas p-4 transition-colors hover:border-action"
-          >
-            <h2 className="text-sm font-medium text-ink">Caja</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              Apertura, egresos y cierre del turno.
-            </p>
-          </Link>
-          <Link
-            href="/admin/espacios"
-            className="rounded-lg border border-line bg-canvas p-4 transition-colors hover:border-action"
-          >
-            <h2 className="text-sm font-medium text-ink">Espacios</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              Alta y baja de espacios reservables del complejo.
-            </p>
-          </Link>
-        </div>
-      )}
+          return (
+            <section key={grupo.label}>
+              <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                {grupo.label}
+              </h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {items.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="rounded-xl border border-line bg-surface p-6 transition-colors hover:border-action"
+                  >
+                    <h3 className="text-base font-semibold text-ink">{item.label}</h3>
+                    <p className="mt-1 text-sm text-ink-muted">{item.descripcion}</p>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )
+        })}
+      </div>
     </AppShell>
   )
 }

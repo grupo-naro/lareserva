@@ -5,47 +5,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { logoutAction } from "./actions"
-
-interface NavLink {
-  href: string
-  label: string
-  adminOnly?: boolean
-}
-
-interface NavGroupDef {
-  label: string
-  items: NavLink[]
-}
-
-// A medida que se sumen otros módulos del complejo (Eventos, Canchas...) van
-// a ser grupos hermanos de "Cantina" acá. "Sistema" agrupa lo transversal
-// (usuarios, config) que no pertenece a ningún módulo en particular.
-const NAV_GROUPS: NavGroupDef[] = [
-  {
-    label: "Cantina",
-    items: [
-      { href: "/pos", label: "Venta directa" },
-      { href: "/comandas", label: "Cuentas abiertas" },
-      { href: "/admin/productos", label: "Productos", adminOnly: true },
-      { href: "/admin/caja", label: "Caja", adminOnly: true },
-    ],
-  },
-  {
-    label: "Eventos",
-    items: [
-      { href: "/agenda", label: "Agenda" },
-      { href: "/admin/espacios", label: "Espacios", adminOnly: true },
-    ],
-  },
-  {
-    label: "Analíticas",
-    items: [{ href: "/admin/analiticas", label: "Resumen", adminOnly: true }],
-  },
-  {
-    label: "Sistema",
-    items: [{ href: "/admin/usuarios", label: "Usuarios", adminOnly: true }],
-  },
-]
+import { NAV_GROUPS, type NavGroupDef } from "./nav-groups"
 
 function esActivo(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(href + "/")
