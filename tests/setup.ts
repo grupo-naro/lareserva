@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 
 export async function resetDb() {
   await prisma.$transaction([
+    prisma.pagoReserva.deleteMany(),
     prisma.cajaMovimiento.deleteMany(),
     prisma.cajaTurno.deleteMany(),
     prisma.pago.deleteMany(),
@@ -14,6 +15,7 @@ export async function resetDb() {
     prisma.reserva.deleteMany(),
     prisma.evento.deleteMany(),
     prisma.espacio.deleteMany(),
+    prisma.configCanchas.deleteMany(),
     prisma.usuario.deleteMany(),
   ])
 }

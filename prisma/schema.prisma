@@ -32,14 +32,26 @@ model Usuario {
   cajaMovimientos    CajaMovimiento[]
   reservasCreadas    Reserva[]
   eventosCreados     Evento[]
+  pagosReserva       PagoReserva[]
+}
+
+enum TipoCancha {
+  seis
+  nueve
+}
+
+enum TipoReserva {
+  comun
+  alquiler_cancha
 }
 
 model Espacio {
-  id        String   @id @default(cuid())
-  nombre    String
-  activo    Boolean  @default(true)
-  orden     Int      @default(0)
-  createdAt DateTime @default(now())
+  id         String      @id @default(cuid())
+  nombre     String
+  activo     Boolean     @default(true)
+  orden      Int         @default(0)
+  tipoCancha TipoCancha?
+  createdAt  DateTime    @default(now())
 
   reservas Reserva[]
 }
@@ -75,10 +87,41 @@ model Reserva {
   usuarioCreacion   Usuario       @relation(fields: [usuarioCreacionId], references: [id])
   eventoId          String?
   evento            Evento?       @relation(fields: [eventoId], references: [id])
+  tipo              TipoReserva   @default(comun)
+  precioCentavos    Int?
   createdAt         DateTime      @default(now())
+
+  pagos PagoReserva[]
 
   @@index([espacioId, fechaInicio])
   @@index([eventoId])
+  @@index([tipo, fechaInicio])
+}
+
+model PagoReserva {
+  id            String    @id @default(cuid())
+  reservaId     String
+  reserva       Reserva   @relation(fields: [reservaId], references: [id])
+  medioPago     MedioPago
+  montoCentavos Int
+  usuarioId     String
+  usuario       Usuario   @relation(fields: [usuarioId], references: [id])
+  cajaTurnoId   String
+  cajaTurno     CajaTurno @relation(fields: [cajaTurnoId], references: [id])
+  fecha         DateTime  @default(now())
+
+  @@index([reservaId])
+  @@index([cajaTurnoId])
+}
+
+model ConfigCanchas {
+  id                   String   @id @default("unica")
+  precioSeisCentavos   Int      @default(0)
+  precioNueveCentavos  Int      @default(0)
+  senaSugeridaCentavos Int      @default(0)
+  horaApertura         Int      @default(9)
+  horaCierre           Int      @default(24)
+  updatedAt            DateTime @updatedAt
 }
 
 model Producto {
@@ -202,7 +245,8 @@ model CajaTurno {
   fechaCierre            DateTime?
   estado                 EstadoCaja @default(abierta)
 
-  movimientos CajaMovimiento[]
+  movimientos  CajaMovimiento[]
+  pagosReserva PagoReserva[]
 }
 
 enum TipoCajaMovimiento {
