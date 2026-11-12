@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { AppShell } from "@/features/shell/AppShell"
-import { listEspacios, listReservasPorDia } from "@/features/agenda/service"
+import { listEspacios, listEspaciosAgenda, listReservasPorDia } from "@/features/agenda/service"
 import { AgendaDiaria } from "@/features/agenda/components/AgendaDiaria"
 import { SelectorFecha } from "@/features/agenda/components/SelectorFecha"
 import { NuevoEventoBoton } from "@/features/agenda/components/NuevoEventoBoton"
@@ -24,8 +24,9 @@ export default async function AgendaPage({
   const { fecha } = await searchParams
   const fechaYMD = fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha : formatFechaYMD(new Date())
 
-  const [espacios, reservas] = await Promise.all([
+  const [espacios, espaciosAgenda, reservas] = await Promise.all([
     listEspacios(),
+    listEspaciosAgenda(),
     listReservasPorDia({ fecha: new Date(`${fechaYMD}T00:00:00`) }),
   ])
 
@@ -60,7 +61,7 @@ export default async function AgendaPage({
         </div>
       </div>
 
-      {espacios.length === 0 ? (
+      {espaciosAgenda.length === 0 ? (
         <p className="text-sm text-ink-muted">
           Todavía no hay espacios cargados. Pedile a un admin que agregue uno en{" "}
           <Link href="/admin/espacios" className="text-action hover:underline">
@@ -69,7 +70,7 @@ export default async function AgendaPage({
           .
         </p>
       ) : (
-        <AgendaDiaria fecha={fechaYMD} espacios={espacios} reservas={reservas} />
+        <AgendaDiaria fecha={fechaYMD} espacios={espaciosAgenda} reservas={reservas} />
       )}
     </AppShell>
   )

@@ -14,7 +14,7 @@ export interface NavGroupDef {
   items: NavLink[]
 }
 
-// A medida que se sumen otros módulos del complejo (Canchas...) van a ser
+// A medida que se sumen otros módulos del complejo van a ser
 // grupos hermanos de "Cantina" acá. "Sistema" agrupa lo transversal
 // (usuarios, config) que no pertenece a ningún módulo en particular.
 // Usado tanto por el TopBar (menú de navegación) como por el inicio
@@ -56,6 +56,24 @@ export const NAV_GROUPS: NavGroupDef[] = [
         href: "/admin/espacios",
         label: "Espacios",
         descripcion: "Alta y baja de espacios reservables del complejo.",
+        adminOnly: true,
+      },
+    ],
+  },
+  {
+    label: "Canchas",
+    items: [
+      { href: "/canchas", label: "Calendario", descripcion: "Alquilar las canchas de fútbol por hora." },
+      {
+        href: "/canchas/estadisticas",
+        label: "Estadísticas",
+        descripcion: "Facturación y uso de las canchas.",
+        adminOnly: true,
+      },
+      {
+        href: "/admin/canchas",
+        label: "Configuración",
+        descripcion: "Precios, seña y horario de las canchas.",
         adminOnly: true,
       },
     ],

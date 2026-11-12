@@ -92,7 +92,7 @@ export interface ReservaPorDia {
 // mes de la Agenda).
 export async function getReservasPorDia({ desde, hasta }: RangoFechas): Promise<ReservaPorDia[]> {
   const reservas = await prisma.reserva.findMany({
-    where: { createdAt: { gte: desde, lte: hasta } },
+    where: { tipo: { not: "alquiler_cancha" }, createdAt: { gte: desde, lte: hasta } },
     select: { createdAt: true },
   })
 
@@ -117,7 +117,7 @@ export interface EspacioRanking {
 // la reserva: la pregunta es "qué espacio se usa más en este período".
 export async function getOcupacionPorEspacio({ desde, hasta }: RangoFechas, limite: number): Promise<EspacioRanking[]> {
   const reservas = await prisma.reserva.findMany({
-    where: { estado: "confirmada", fechaInicio: { gte: desde, lte: hasta } },
+    where: { tipo: { not: "alquiler_cancha" }, estado: "confirmada", fechaInicio: { gte: desde, lte: hasta } },
     include: { espacio: true },
   })
 
@@ -138,7 +138,7 @@ export interface TasaCancelacion {
 
 export async function getTasaCancelacion({ desde, hasta }: RangoFechas): Promise<TasaCancelacion> {
   const reservas = await prisma.reserva.findMany({
-    where: { createdAt: { gte: desde, lte: hasta } },
+    where: { tipo: { not: "alquiler_cancha" }, createdAt: { gte: desde, lte: hasta } },
     select: { estado: true },
   })
 

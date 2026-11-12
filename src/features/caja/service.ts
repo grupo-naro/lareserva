@@ -58,6 +58,8 @@ interface ResumenTurno {
   montoInicialCentavos: number
   ventasEfectivoCentavos: number
   ventasTransferenciaCentavos: number
+  canchasEfectivoCentavos: number
+  canchasTransferenciaCentavos: number
   egresosCentavos: number
   efectivoEsperadoCentavos: number
 }
@@ -68,13 +70,22 @@ async function calcularResumenTurno(
 ): Promise<ResumenTurno> {
   const turno = await tx.cajaTurno.findUniqueOrThrow({ where: { id: cajaTurnoId } })
 
-  const [pagosEfectivo, pagosTransferencia, egresos] = await Promise.all([
+  const [pagosEfectivo, pagosTransferencia, canchasEfectivo, canchasTransferencia, egresos] = await Promise.all([
     tx.pago.aggregate({
       where: { medioPago: "efectivo", fecha: { gte: turno.fechaApertura }, comanda: { estado: "cobrada" } },
       _sum: { montoCentavos: true },
     }),
     tx.pago.aggregate({
       where: { medioPago: "transferencia", fecha: { gte: turno.fechaApertura }, comanda: { estado: "cobrada" } },
+      _sum: { montoCentavos: true },
+    }),
+    // Incluye pagos de reservas canceladas: la seña igual se cobró.
+    tx.pagoReserva.aggregate({
+      where: { cajaTurnoId, medioPago: "efectivo" },
+      _sum: { montoCentavos: true },
+    }),
+    tx.pagoReserva.aggregate({
+      where: { cajaTurnoId, medioPago: "transferencia" },
       _sum: { montoCentavos: true },
     }),
     tx.cajaMovimiento.aggregate({
@@ -84,14 +95,18 @@ async function calcularResumenTurno(
   ])
 
   const ventasEfectivoCentavos = pagosEfectivo._sum.montoCentavos ?? 0
+  const canchasEfectivoCentavos = canchasEfectivo._sum.montoCentavos ?? 0
   const egresosCentavos = egresos._sum.montoCentavos ?? 0
 
   return {
     montoInicialCentavos: turno.montoInicialCentavos,
     ventasEfectivoCentavos,
     ventasTransferenciaCentavos: pagosTransferencia._sum.montoCentavos ?? 0,
+    canchasEfectivoCentavos,
+    canchasTransferenciaCentavos: canchasTransferencia._sum.montoCentavos ?? 0,
     egresosCentavos,
-    efectivoEsperadoCentavos: turno.montoInicialCentavos + ventasEfectivoCentavos - egresosCentavos,
+    efectivoEsperadoCentavos:
+      turno.montoInicialCentavos + ventasEfectivoCentavos + canchasEfectivoCentavos - egresosCentavos,
   }
 }
 

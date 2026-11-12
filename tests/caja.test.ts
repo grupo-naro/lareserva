@@ -7,6 +7,7 @@ import {
   getCajaAbierta,
   getResumenTurno,
 } from "@/features/caja/service"
+import { crearAlquiler, registrarPagoReserva } from "@/features/canchas/service"
 import { crearVentaDirecta, abrirComanda, agregarItemComanda, cerrarComanda } from "@/features/comandas/service"
 
 let usuarioId: string
@@ -113,5 +114,28 @@ describe("caja/service", () => {
 
     expect(resumen.ventasEfectivoCentavos).toBe(0)
     expect(resumen.efectivoEsperadoCentavos).toBe(300000)
+  })
+
+  it("suma los pagos de cancha del turno al efectivo esperado y los informa aparte", async () => {
+    const turno = await abrirCaja({ usuarioId, montoInicialCentavos: 500000 })
+    const espacio = await prisma.espacio.create({ data: { nombre: "6A", tipoCancha: "seis" } })
+    const r = await crearAlquiler({
+      espacioId: espacio.id,
+      fechaInicio: new Date(2026, 9, 15, 20, 0, 0, 0),
+      clienteNombre: "Cliente",
+      precioCentavos: 3000000,
+      usuarioCreacionId: usuarioId,
+    })
+    await registrarPagoReserva({ reservaId: r.id, medioPago: "efectivo", montoCentavos: 1000000, usuarioId })
+    await registrarPagoReserva({ reservaId: r.id, medioPago: "transferencia", montoCentavos: 2000000, usuarioId })
+
+    const resumen = await getResumenTurno(turno.id)
+    expect(resumen.canchasEfectivoCentavos).toBe(1000000)
+    expect(resumen.canchasTransferenciaCentavos).toBe(2000000)
+    expect(resumen.ventasEfectivoCentavos).toBe(0)
+    expect(resumen.efectivoEsperadoCentavos).toBe(1500000)
+
+    const cerrado = await cerrarCaja({ cajaTurnoId: turno.id, montoDeclaradoCentavos: 1500000, usuarioId })
+    expect(cerrado.efectivoEsperadoCentavos).toBe(1500000)
   })
 })
