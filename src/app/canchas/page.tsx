@@ -1,6 +1,8 @@
 import Link from "next/link"
 import { AppShell } from "@/features/shell/AppShell"
 import { getDiaCanchas } from "@/features/canchas/service"
+import { getConfigCanchas } from "@/features/canchas/config"
+import { diaOperativoDe } from "@/features/canchas/dia-operativo"
 import { CanchasGrilla } from "@/features/canchas/components/CanchasGrilla"
 import { SelectorFecha } from "@/features/agenda/components/SelectorFecha"
 
@@ -21,7 +23,11 @@ export default async function CanchasPage({
   searchParams: Promise<{ fecha?: string }>
 }) {
   const { fecha } = await searchParams
-  const fechaYMD = fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha : formatFechaYMD(new Date())
+  // "Hoy" es el día operativo: pasada la medianoche (con cierre > 24) los
+  // turnos que se están jugando pertenecen al día anterior.
+  const { horaCierre } = await getConfigCanchas()
+  const hoyYMD = diaOperativoDe(new Date(), horaCierre)
+  const fechaYMD = fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha : hoyYMD
 
   const { config, canchas, reservas } = await getDiaCanchas(fechaYMD)
   const hayCanchasDeSeis = canchas.some((c) => c.tipoCancha === "seis")
@@ -38,7 +44,7 @@ export default async function CanchasPage({
             ← Anterior
           </Link>
           <Link
-            href={`/canchas?fecha=${formatFechaYMD(new Date())}`}
+            href={`/canchas?fecha=${hoyYMD}`}
             className="rounded-lg border border-line px-3 py-1.5 text-sm text-ink hover:bg-canvas"
           >
             Hoy
