@@ -1,0 +1,12 @@
+// Rutas que se sirven sin login: la web pública (landing y packs), lo que
+// leen los buscadores y las imágenes/íconos que esas páginas referencian.
+// Todo lo demás sigue exigiendo sesión (ver `authorized` en auth.ts).
+const EXACTAS = new Set(["/", "/packs", "/sitemap.xml", "/robots.txt", "/manifest.json"])
+const PREFIJOS_CON_BARRA = ["/packs/", "/fotos/"]
+const IMAGENES_METADATA = /^\/(opengraph-image|twitter-image|icon|apple-icon)(\.[a-z]+|-[\w-]+)?$/
+
+export function esRutaPublica(pathname: string): boolean {
+  if (EXACTAS.has(pathname)) return true
+  if (PREFIJOS_CON_BARRA.some((p) => pathname.startsWith(p))) return true
+  return IMAGENES_METADATA.test(pathname)
+}

@@ -13,7 +13,7 @@ export async function AppShell({
 }) {
   const session = await auth()
   if (!session?.user) redirect("/login")
-  if (requireRole && session.user.rol !== requireRole) redirect("/")
+  if (requireRole && session.user.rol !== requireRole) redirect("/admin")
 
   // Leído fresco de la DB (no del JWT) para que, apenas el usuario cambia su
   // contraseña, deje de rebotar acá en la misma sesión sin tener que

@@ -73,7 +73,7 @@ export function TopBar({
   return (
     <header className="border-b border-line bg-surface">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-4 py-3 sm:px-6">
-        <Link href="/" className="shrink-0">
+        <Link href="/admin" className="shrink-0">
           <Image src="/logo.png" alt="La Revancha" width={120} height={40} priority className="h-10 w-auto" />
         </Link>
 

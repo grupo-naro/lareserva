@@ -1,44 +1,14 @@
-import Link from "next/link"
-import { auth } from "@/features/auth/auth"
-import { AppShell } from "@/features/shell/AppShell"
-import { NAV_GROUPS } from "@/features/shell/nav-groups"
+import { linkWhatsapp } from "@/features/landing/whatsapp"
+import { MENSAJE_WHATSAPP_GENERAL, NEGOCIO } from "@/features/landing/negocio"
 
-export default async function HomePage() {
-  const session = await auth()
-  const rol = session?.user.rol ?? "cajero"
-
+// Provisoria: la landing completa llega en la tarea 6 del plan.
+export default function LandingPage() {
   return (
-    <AppShell>
-      <h1 className="mb-6 text-xl font-semibold tracking-tight text-ink">
-        ¿Qué querés hacer?
-      </h1>
-
-      <div className="flex flex-col gap-8">
-        {NAV_GROUPS.map((grupo) => {
-          const items = grupo.items.filter((item) => !item.adminOnly || rol === "admin")
-          if (items.length === 0) return null
-
-          return (
-            <section key={grupo.label}>
-              <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                {grupo.label}
-              </h2>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {items.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className="rounded-xl border border-line bg-surface p-6 transition-colors hover:border-action"
-                  >
-                    <h3 className="text-base font-semibold text-ink">{item.label}</h3>
-                    <p className="mt-1 text-sm text-ink-muted">{item.descripcion}</p>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )
-        })}
-      </div>
-    </AppShell>
+    <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+      <h1 className="text-3xl font-bold">{NEGOCIO.nombre}</h1>
+      <a href={linkWhatsapp(MENSAJE_WHATSAPP_GENERAL)} className="rounded-full bg-green-500 px-5 py-3 font-semibold text-white">
+        Consultar por WhatsApp
+      </a>
+    </main>
   )
 }
