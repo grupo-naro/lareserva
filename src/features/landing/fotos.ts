@@ -43,6 +43,15 @@ export const FOTOS: Foto[] = [
 
 export const FOTO_HERO: Foto = FOTOS[0]
 
+// Imagen horizontal para la vista previa al compartir el link (WhatsApp,
+// Facebook): 1200x630 y liviana. No es parte del catálogo de la web.
+export const FOTO_OG = {
+  src: "/fotos/compartir.jpg",
+  ancho: 1200,
+  alto: 630,
+  alt: "Grupo de adolescentes con equipo de hidrogel en La Revancha Club House, Mariano Acosta",
+}
+
 export function fotosDe(actividad: ActividadSlug): Foto[] {
   return FOTOS.filter((f) => f.actividad === actividad)
 }

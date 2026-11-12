@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import { listActividadesActivas, listPacksActivos } from "@/features/landing/service"
-import { FOTO_HERO } from "@/features/landing/fotos"
+import { FOTO_OG } from "@/features/landing/fotos"
 import { WebPublica } from "@/features/landing/components/WebPublica"
 import { JsonLdNegocio } from "@/features/landing/components/JsonLdNegocio"
 import {
@@ -26,8 +26,10 @@ export const metadata: Metadata = {
     siteName: "La Revancha Club House",
     title: "Cumpleaños y eventos en La Revancha Club House",
     description: DESCRIPCION,
-    images: [{ url: FOTO_HERO.src, width: FOTO_HERO.ancho, height: FOTO_HERO.alto, alt: FOTO_HERO.alt }],
+    url: "/",
+    images: [{ url: FOTO_OG.src, width: FOTO_OG.ancho, height: FOTO_OG.alto, alt: FOTO_OG.alt }],
   },
+  twitter: { card: "summary_large_image" },
 }
 
 export default async function LandingPage() {

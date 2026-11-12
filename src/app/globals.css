@@ -14,6 +14,8 @@
   --color-hueso-suave: #a9afa6;
   --color-chaleco: #e5432f;
   --color-chaleco-oscuro: #c2341f;
+  /* Rojo aclarado para texto chico sobre fondo oscuro (contraste AA). */
+  --color-chaleco-texto: #ff7a66;
   --color-whatsapp: #25d366;
   --font-titulos: var(--fuente-titulos);
   --font-texto: var(--fuente-texto);

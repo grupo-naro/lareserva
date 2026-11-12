@@ -101,7 +101,7 @@ export function PackForm({ pack, actividades }: { pack: PackConItems | null; act
           <input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder={slugify(nombre)} className={INPUT} />
         </div>
         {pack && slugFinal !== pack.slug && (
-          <span className="mt-1 block text-xs text-warn">
+          <span className="mt-1 block text-xs text-warn-text">
             Si cambiás el link, el anterior (/packs/{pack.slug}) deja de funcionar.
           </span>
         )}

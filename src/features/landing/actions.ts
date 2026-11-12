@@ -6,7 +6,6 @@ import {
   actualizarActividad,
   actualizarPack,
   crearPack,
-  getPackPorId,
   type ActualizarActividadInput,
   type PackInput,
 } from "./service"
@@ -20,10 +19,13 @@ async function requireAdmin() {
 }
 
 // Las páginas públicas son estáticas: se regeneran cuando el dueño guarda.
-function revalidarWebPublica(...slugs: string[]) {
+// Se revalidan TODAS las páginas de pack (no solo la editada): cada una
+// lista "Otros packs" y muestra las reglas de las actividades, así que un
+// cambio en cualquier pack o actividad las afecta a todas.
+function revalidarWebPublica() {
   revalidatePath("/")
   revalidatePath("/sitemap.xml")
-  for (const slug of slugs) revalidatePath(`/packs/${slug}`)
+  revalidatePath("/packs/[slug]", "page")
 }
 
 function mensaje(e: unknown, fallback: string) {
@@ -37,9 +39,7 @@ export async function actualizarActividadAction(
   await requireAdmin()
   try {
     const actividad = await actualizarActividad(id, input)
-    // Las reglas de una actividad aparecen en todas las páginas de pack.
     revalidarWebPublica()
-    revalidatePath("/packs/[slug]", "page")
     return { ok: true, data: { id: actividad.id } }
   } catch (e) {
     return { ok: false, error: mensaje(e, "Error al guardar la actividad") }
@@ -50,7 +50,7 @@ export async function crearPackAction(input: PackInput): Promise<ActionResult<{ 
   await requireAdmin()
   try {
     const pack = await crearPack(input)
-    revalidarWebPublica(pack.slug)
+    revalidarWebPublica()
     return { ok: true, data: { id: pack.id, slug: pack.slug } }
   } catch (e) {
     return { ok: false, error: mensaje(e, "Error al crear el pack") }
@@ -63,9 +63,8 @@ export async function actualizarPackAction(
 ): Promise<ActionResult<{ id: string; slug: string }>> {
   await requireAdmin()
   try {
-    const anterior = await getPackPorId(id)
     const pack = await actualizarPack(id, input)
-    revalidarWebPublica(pack.slug, ...(anterior && anterior.slug !== pack.slug ? [anterior.slug] : []))
+    revalidarWebPublica()
     return { ok: true, data: { id: pack.id, slug: pack.slug } }
   } catch (e) {
     return { ok: false, error: mensaje(e, "Error al guardar el pack") }

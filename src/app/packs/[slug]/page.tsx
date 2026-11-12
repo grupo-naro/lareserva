@@ -34,8 +34,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       siteName: "La Revancha Club House",
       title: pack.nombre,
       description: descripcion,
+      url: `/packs/${pack.slug}`,
       images: [{ url: foto.src, width: foto.ancho, height: foto.alto, alt: foto.alt }],
     },
+    twitter: { card: "summary_large_image" },
   }
 }
 
@@ -119,7 +121,7 @@ export default async function PackPage({ params }: Props) {
               {reglas.map((r) => (
                 <div key={r.actividad} className="rounded-2xl border border-cubierta-borde bg-cubierta p-5">
                   <h3 className="text-lg font-semibold">{r.actividad}</h3>
-                  {r.edadMinima !== null && <p className="mt-1 text-chaleco">Desde {r.edadMinima} años</p>}
+                  {r.edadMinima !== null && <p className="mt-1 text-chaleco-texto">Desde {r.edadMinima} años</p>}
                   {r.reglas.length > 0 && (
                     <ul className="mt-3 space-y-1.5 text-hueso/85">
                       {r.reglas.map((regla) => (
@@ -142,7 +144,7 @@ export default async function PackPage({ params }: Props) {
       <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
         <div className="rounded-3xl bg-chaleco px-6 py-10 text-asfalto sm:px-10">
           <p className="font-titulos text-4xl font-black uppercase leading-none">¿Te sirve el {pack.nombre}?</p>
-          <p className="mt-3 max-w-xl text-asfalto/80">Escribinos con la fecha y la cantidad de personas y te pasamos el presupuesto.</p>
+          <p className="mt-3 max-w-xl text-asfalto">Escribinos con la fecha y la cantidad de personas y te pasamos el presupuesto.</p>
           <BotonWhatsapp mensaje={mensaje} texto="Consultar este pack" className="mt-6 bg-asfalto text-hueso hover:bg-cubierta" />
         </div>
       </section>

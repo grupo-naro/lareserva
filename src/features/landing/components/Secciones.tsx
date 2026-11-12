@@ -189,7 +189,7 @@ export function Packs({ packs }: { packs: PackConItems[] }) {
                       <h3 className="font-titulos text-4xl font-black uppercase leading-none">{pack.nombre}</h3>
                       {pack.descripcion && <p className="max-w-2xl text-hueso/85">{pack.descripcion}</p>}
                       <ChipsIncluye pack={pack} />
-                      <span className="mt-auto text-sm font-semibold text-chaleco group-hover:underline">Ver el pack completo</span>
+                      <span className="mt-auto text-sm font-semibold text-chaleco-texto group-hover:underline">Ver el pack completo</span>
                     </div>
                   </Link>
                 </li>
