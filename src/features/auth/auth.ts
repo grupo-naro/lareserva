@@ -2,6 +2,7 @@ import NextAuth from "next-auth"
 import Credentials from "next-auth/providers/credentials"
 import bcrypt from "bcryptjs"
 import { prisma } from "@/lib/prisma"
+import { esRutaPublica } from "./rutas-publicas"
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
@@ -37,8 +38,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     // (node_modules/next-auth/lib/index.js): `authorized` only comes from
     // this callback, otherwise it stays `true`. Required for route
     // protection, which is this task's stated purpose.
-    authorized({ auth }) {
-      return !!auth?.user
+    // La web pública (landing, packs, SEO) no pide login; el resto sí.
+    authorized({ auth, request }) {
+      return esRutaPublica(request.nextUrl.pathname) || !!auth?.user
     },
     jwt({ token, user }) {
       if (user) {

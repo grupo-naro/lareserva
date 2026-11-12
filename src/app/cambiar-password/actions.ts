@@ -22,5 +22,5 @@ export async function cambiarPasswordAction(
   }
 
   await cambiarPasswordPropia(session.user.id, password)
-  redirect("/")
+  redirect("/admin")
 }

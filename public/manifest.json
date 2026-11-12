@@ -2,7 +2,7 @@
   "name": "La Revancha",
   "short_name": "La Revancha",
   "description": "Gestión de cantina y stock — La Revancha",
-  "start_url": "/",
+  "start_url": "/admin",
   "display": "standalone",
   "background_color": "#f8fafc",
   "theme_color": "#059669",

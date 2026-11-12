@@ -265,3 +265,46 @@ model CajaMovimiento {
   usuario       Usuario            @relation(fields: [usuarioId], references: [id])
   fecha         DateTime           @default(now())
 }
+
+// Contenido de la web pública (landing). Independiente de Espacio: la cancha
+// son 4 espacios en la agenda pero una sola actividad "Fútbol" para marketing.
+model Actividad {
+  id               String     @id @default(cuid())
+  slug             String     @unique
+  nombre           String
+  descripcionCorta String
+  descripcion      String
+  edadMinima       Int?
+  reglas           String[]
+  orden            Int        @default(0)
+  activa           Boolean    @default(true)
+  updatedAt        DateTime   @updatedAt
+  packItems        PackItem[]
+}
+
+model Pack {
+  id          String     @id @default(cuid())
+  slug        String     @unique
+  nombre      String
+  descripcion String
+  detalles    String[]
+  fotoPortada String
+  activo      Boolean    @default(true)
+  orden       Int        @default(0)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  items       PackItem[]
+}
+
+model PackItem {
+  id          String    @id @default(cuid())
+  packId      String
+  pack        Pack      @relation(fields: [packId], references: [id], onDelete: Cascade)
+  actividadId String
+  actividad   Actividad @relation(fields: [actividadId], references: [id])
+  horas       Float?
+  etiqueta    String?
+  orden       Int       @default(0)
+
+  @@index([packId])
+}
