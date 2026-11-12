@@ -21,7 +21,7 @@ export function WebPublica({
       <header className="sticky top-0 z-40 border-b border-cubierta-borde/60 bg-asfalto/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <Link href="/" className="shrink-0" aria-label={`${NEGOCIO.nombre}, inicio`}>
-            <Image src="/logo.png" alt={NEGOCIO.nombre} width={120} height={40} priority className="h-9 w-auto" />
+            <Image src="/logo.png" alt={NEGOCIO.nombre} width={120} height={40} priority className="h-11 w-auto rounded-lg bg-hueso px-2.5 py-1" />
           </Link>
           <nav aria-label="Secciones" className="hidden items-center gap-6 text-sm text-hueso-suave md:flex">
             <Link href="/#packs" className="hover:text-hueso">Packs</Link>
@@ -29,7 +29,9 @@ export function WebPublica({
             <Link href="/#preguntas" className="hover:text-hueso">Preguntas</Link>
             <Link href="/#como-llegar" className="hover:text-hueso">Cómo llegar</Link>
           </nav>
-          <BotonWhatsapp mensaje={mensajeWhatsapp} tamano="chico" />
+          <span className="hidden md:block">
+            <BotonWhatsapp mensaje={mensajeWhatsapp} tamano="chico" />
+          </span>
         </div>
       </header>
 
@@ -38,7 +40,7 @@ export function WebPublica({
       <footer className="border-t border-cubierta-borde bg-cubierta">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-3 sm:px-6">
           <div>
-            <Image src="/logo.png" alt={NEGOCIO.nombre} width={140} height={46} className="mb-3 h-10 w-auto" />
+            <Image src="/logo.png" alt={NEGOCIO.nombre} width={140} height={46} className="mb-3 h-12 w-auto rounded-lg bg-hueso px-3 py-1.5" />
             <p className="text-sm text-hueso-suave">
               Cumpleaños, despedidas y eventos en {NEGOCIO.ubicacionTexto}.
             </p>

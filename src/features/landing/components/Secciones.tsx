@@ -74,11 +74,33 @@ export function IdealPara() {
   )
 }
 
-function TarjetaActividad({ actividad, foto, grande }: { actividad: Actividad; foto: Foto | undefined; grande: boolean }) {
+// En la grilla de 4 columnas, la primera tarjeta ocupa 2x2 y las 4 siguientes
+// llenan el cuadrado de al lado; las que sobran se estiran para completar la
+// última fila sin huecos.
+function anchoEnEscritorio(i: number, total: number): string {
+  if (i < 5) return ""
+  const resto = total - 5
+  if (resto === 1) return "lg:col-span-4"
+  if (resto === 2) return "lg:col-span-2"
+  if (resto === 3 && i === total - 1) return "lg:col-span-2"
+  return ""
+}
+
+function TarjetaActividad({
+  actividad,
+  foto,
+  grande,
+  className = "",
+}: {
+  actividad: Actividad
+  foto: Foto | undefined
+  grande: boolean
+  className?: string
+}) {
   const color = colorDe(actividad.slug)
   return (
     <article
-      className={`group relative flex min-h-56 flex-col justify-end overflow-hidden rounded-2xl bg-cubierta ${grande ? "sm:col-span-2 sm:row-span-2 sm:min-h-120" : ""}`}
+      className={`group relative flex min-h-56 flex-col justify-end overflow-hidden rounded-2xl bg-cubierta ${grande ? "sm:col-span-2 sm:row-span-2 sm:min-h-120" : ""} ${className}`}
     >
       {foto ? (
         <>
@@ -106,7 +128,13 @@ export function Actividades({ actividades }: { actividades: Actividad[] }) {
       <h2 id="titulo-actividades" className={`${TITULO_SECCION} mb-8`}>Qué hay para hacer</h2>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {actividades.map((a, i) => (
-          <TarjetaActividad key={a.id} actividad={a} foto={fotosDe(a.slug as ActividadSlug)[0]} grande={i === 0} />
+          <TarjetaActividad
+            key={a.id}
+            actividad={a}
+            foto={fotosDe(a.slug as ActividadSlug)[0]}
+            grande={i === 0}
+            className={anchoEnEscritorio(i, actividades.length)}
+          />
         ))}
       </div>
     </section>
@@ -239,7 +267,7 @@ export function Ubicacion() {
         </div>
         <iframe
           title={`Mapa de ${NEGOCIO.nombre}`}
-          src={`https://www.google.com/maps?q=${NEGOCIO.lat},${NEGOCIO.lng}&z=15&output=embed`}
+          src={`https://www.google.com/maps/embed?origin=mfe&pb=!1m3!2m1!1s${NEGOCIO.lat},${NEGOCIO.lng}!6i15`}
           loading="lazy"
           referrerPolicy="no-referrer-when-downgrade"
           className="h-80 w-full rounded-2xl border-0 grayscale-30"

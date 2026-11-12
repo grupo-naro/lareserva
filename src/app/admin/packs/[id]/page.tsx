@@ -14,7 +14,7 @@ export default async function EditarPackPage({ params }: { params: Promise<{ id:
         ← Packs
       </Link>
       <h1 className="mb-4 text-xl font-semibold tracking-tight text-ink">{pack.nombre}</h1>
-      <PackForm key={pack.updatedAt.toISOString()} pack={pack} actividades={actividades} />
+      <PackForm pack={pack} actividades={actividades} />
     </AppShell>
   )
 }
