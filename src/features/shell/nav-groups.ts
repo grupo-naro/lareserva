@@ -79,6 +79,23 @@ export const NAV_GROUPS: NavGroupDef[] = [
     ],
   },
   {
+    label: "Web",
+    items: [
+      {
+        href: "/admin/packs",
+        label: "Packs",
+        descripcion: "Packs de eventos que se muestran en la web.",
+        adminOnly: true,
+      },
+      {
+        href: "/admin/actividades",
+        label: "Actividades",
+        descripcion: "Textos, edades y reglas de cada actividad.",
+        adminOnly: true,
+      },
+    ],
+  },
+  {
     label: "Analíticas",
     items: [
       {
