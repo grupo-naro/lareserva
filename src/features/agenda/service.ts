@@ -17,6 +17,10 @@ export function listEspacios() {
   return prisma.espacio.findMany({ where: { activo: true }, orderBy: { orden: "asc" } })
 }
 
+export function listEspaciosAgenda() {
+  return prisma.espacio.findMany({ where: { activo: true, tipoCancha: null }, orderBy: { orden: "asc" } })
+}
+
 export function listTodosLosEspacios() {
   return prisma.espacio.findMany({ orderBy: { orden: "asc" } })
 }
