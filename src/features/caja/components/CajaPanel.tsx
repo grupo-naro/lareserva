@@ -164,6 +164,14 @@ export function CajaPanel({
               <dd className="tabular-nums text-ink">{formatCentavos(resumen.ventasTransferenciaCentavos)}</dd>
             </div>
             <div className="flex justify-between">
+              <dt className="text-ink-muted">Canchas — efectivo</dt>
+              <dd className="tabular-nums text-ink">{formatCentavos(resumen.canchasEfectivoCentavos)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-ink-muted">Canchas — transferencia</dt>
+              <dd className="tabular-nums text-ink">{formatCentavos(resumen.canchasTransferenciaCentavos)}</dd>
+            </div>
+            <div className="flex justify-between">
               <dt className="text-ink-muted">Egresos</dt>
               <dd className="tabular-nums text-ink">-{formatCentavos(resumen.egresosCentavos)}</dd>
             </div>
