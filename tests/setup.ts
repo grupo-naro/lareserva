@@ -3,6 +3,9 @@ import { prisma } from "@/lib/prisma"
 
 export async function resetDb() {
   await prisma.$transaction([
+    prisma.packItem.deleteMany(),
+    prisma.pack.deleteMany(),
+    prisma.actividad.deleteMany(),
     prisma.pagoReserva.deleteMany(),
     prisma.cajaMovimiento.deleteMany(),
     prisma.cajaTurno.deleteMany(),
