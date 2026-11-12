@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
+import { buscarSolapada } from "@/features/canchas/conflictos"
 
 export interface CrearEspacioInput {
   nombre: string
@@ -46,16 +47,9 @@ export async function crearReserva(input: CrearReservaInput) {
   try {
     return await prisma.$transaction(
       async (tx) => {
-        const solapadas = await tx.reserva.findMany({
-          where: {
-            espacioId: input.espacioId,
-            estado: "confirmada",
-            fechaInicio: { lt: input.fechaFin },
-            fechaFin: { gt: input.fechaInicio },
-          },
-        })
-        if (solapadas.length > 0) {
-          throw new Error(`Ese horario se superpone con la reserva de ${solapadas[0].clienteNombre}`)
+        const solapada = await buscarSolapada(tx, input.espacioId, input.fechaInicio, input.fechaFin)
+        if (solapada) {
+          throw new Error(`Ese horario se superpone con la reserva de ${solapada.clienteNombre}`)
         }
 
         return tx.reserva.create({
@@ -178,16 +172,9 @@ export async function crearEvento(input: CrearEventoInput) {
         })
 
         for (const pata of input.patas) {
-          const solapadas = await tx.reserva.findMany({
-            where: {
-              espacioId: pata.espacioId,
-              estado: "confirmada",
-              fechaInicio: { lt: pata.fechaFin },
-              fechaFin: { gt: pata.fechaInicio },
-            },
-          })
-          if (solapadas.length > 0) {
-            throw new Error(`Ese horario se superpone con la reserva de ${solapadas[0].clienteNombre}`)
+          const solapada = await buscarSolapada(tx, pata.espacioId, pata.fechaInicio, pata.fechaFin)
+          if (solapada) {
+            throw new Error(`Ese horario se superpone con la reserva de ${solapada.clienteNombre}`)
           }
 
           await tx.reserva.create({
