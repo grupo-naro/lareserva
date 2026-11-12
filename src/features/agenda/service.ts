@@ -44,6 +44,11 @@ export async function crearReserva(input: CrearReservaInput) {
     throw new Error("La fecha de fin debe ser posterior a la de inicio")
   }
 
+  const espacio = await prisma.espacio.findUnique({ where: { id: input.espacioId } })
+  if (espacio?.tipoCancha) {
+    throw new Error("Los alquileres de cancha se cargan desde Canchas")
+  }
+
   try {
     return await prisma.$transaction(
       async (tx) => {
