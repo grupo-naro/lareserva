@@ -6,6 +6,18 @@
  * es una herramienta operativa de uso rápido, no un sitio de lectura.
  */
 @theme {
+  /* Web pública (landing): noche en el campo de juego + colores del logo. */
+  --color-asfalto: #141917;
+  --color-cubierta: #1e2522;
+  --color-cubierta-borde: #2c3530;
+  --color-hueso: #edeae0;
+  --color-hueso-suave: #a9afa6;
+  --color-chaleco: #e5432f;
+  --color-chaleco-oscuro: #c2341f;
+  --color-whatsapp: #25d366;
+  --font-titulos: var(--fuente-titulos);
+  --font-texto: var(--fuente-texto);
+
   --color-canvas: #f8fafc;
   --color-surface: #ffffff;
   --color-line: #e2e8f0;
