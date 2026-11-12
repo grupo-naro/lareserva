@@ -135,9 +135,31 @@ export async function registrarPagoReserva(input: RegistrarPagoReservaInput): Pr
 export type EstadoPago = "sin_sena" | "senada" | "pagada"
 
 export function estadoPago(precioCentavos: number, pagadoCentavos: number): EstadoPago {
+  // Precio 0: no hay nada que cobrar, no puede quedar "Sin seña" para siempre.
+  if (precioCentavos <= 0) return "pagada"
   if (pagadoCentavos === 0) return "sin_sena"
   if (pagadoCentavos >= precioCentavos) return "pagada"
   return "senada"
+}
+
+/**
+ * Cancela una reserva común (no alquiler, no pata de evento) cargada sobre una
+ * cancha. Chequeo y update en un solo UPDATE condicional para que sea atómico.
+ */
+export async function cancelarReservaComunDeCancha(id: string): Promise<void> {
+  const { count } = await prisma.reserva.updateMany({
+    where: {
+      id,
+      tipo: "comun",
+      eventoId: null,
+      estado: "confirmada",
+      espacio: { tipoCancha: { not: null } },
+    },
+    data: { estado: "cancelada" },
+  })
+  if (count === 0) {
+    throw new Error("No se puede cancelar: no es una reserva común de cancha confirmada")
+  }
 }
 
 export type ReservaCancha = Reserva & {

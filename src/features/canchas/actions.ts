@@ -5,6 +5,7 @@ import { auth } from "@/features/auth/auth"
 import { prisma } from "@/lib/prisma"
 import { cancelarReserva } from "@/features/agenda/service"
 import {
+  cancelarReservaComunDeCancha,
   crearAlquiler,
   registrarPagoReserva,
   type CrearAlquilerInput,
@@ -66,6 +67,17 @@ export async function cancelarAlquilerAction(
     return { ok: true, data: cancelada }
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Error al cancelar el alquiler" }
+  }
+}
+
+export async function cancelarReservaCanchaAction(id: string): Promise<ActionResult<null>> {
+  await requireUsuario()
+  try {
+    await cancelarReservaComunDeCancha(id)
+    revalidatePath("/canchas")
+    return { ok: true, data: null }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Error al cancelar la reserva" }
   }
 }
 

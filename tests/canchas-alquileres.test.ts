@@ -8,6 +8,7 @@ import {
   registrarPagoReserva,
   estadoPago,
   getDiaCanchas,
+  cancelarReservaComunDeCancha,
 } from "@/features/canchas/service"
 
 let usuarioId: string
@@ -108,6 +109,11 @@ describe("canchas/service — pagos", () => {
     expect(estadoPago(100, 100)).toBe("pagada")
   })
 
+  it("estadoPago con precio 0 (o negativo) es pagada", () => {
+    expect(estadoPago(0, 0)).toBe("pagada")
+    expect(estadoPago(-5, 0)).toBe("pagada")
+  })
+
   it("seña + resto deja la reserva pagada; estadoPago pasa sin_sena → senada → pagada", async () => {
     await abrirCaja({ usuarioId, montoInicialCentavos: 0 })
     const r = await alquiler(seisA, hora(20))
@@ -186,5 +192,56 @@ describe("canchas/service — getDiaCanchas", () => {
     const pata = d.reservas.find((x) => x.espacioId === seisB)!
     expect(pata.evento?.nombre).toBe("Torneo")
     expect(pata.estadoPago).toBeNull()
+  })
+})
+
+describe("canchas/service — cancelarReservaComunDeCancha", () => {
+  it("cancela una reserva común sobre una cancha (heredada de Fútbol)", async () => {
+    // crearReserva ya no deja cargar sobre canchas: son reservas viejas migradas.
+    const r = await prisma.reserva.create({
+      data: {
+        espacioId: nueve,
+        fechaInicio: hora(18),
+        fechaFin: hora(19),
+        clienteNombre: "Cumple",
+        usuarioCreacionId: usuarioId,
+      },
+    })
+    await cancelarReservaComunDeCancha(r.id)
+    expect((await prisma.reserva.findUniqueOrThrow({ where: { id: r.id } })).estado).toBe("cancelada")
+  })
+
+  it("rechaza un alquiler de cancha", async () => {
+    const r = await alquiler(seisA, hora(20))
+    await expect(cancelarReservaComunDeCancha(r.id)).rejects.toThrow()
+    expect((await prisma.reserva.findUniqueOrThrow({ where: { id: r.id } })).estado).toBe("confirmada")
+  })
+
+  it("rechaza una pata de evento", async () => {
+    await crearEvento({
+      nombre: "Torneo",
+      usuarioCreacionId: usuarioId,
+      patas: [{ espacioId: seisB, fechaInicio: hora(18), fechaFin: hora(20) }],
+    })
+    const pata = await prisma.reserva.findFirstOrThrow({ where: { espacioId: seisB } })
+    await expect(cancelarReservaComunDeCancha(pata.id)).rejects.toThrow()
+    expect((await prisma.reserva.findUniqueOrThrow({ where: { id: pata.id } })).estado).toBe("confirmada")
+  })
+
+  it("rechaza una reserva sobre un espacio que no es cancha", async () => {
+    const salon = await prisma.espacio.create({ data: { nombre: "Salón", orden: 9 } })
+    const r = await crearReserva({
+      espacioId: salon.id,
+      fechaInicio: hora(18),
+      fechaFin: hora(19),
+      clienteNombre: "Cumple",
+      usuarioCreacionId: usuarioId,
+    })
+    await expect(cancelarReservaComunDeCancha(r.id)).rejects.toThrow()
+    expect((await prisma.reserva.findUniqueOrThrow({ where: { id: r.id } })).estado).toBe("confirmada")
+  })
+
+  it("rechaza un id inexistente", async () => {
+    await expect(cancelarReservaComunDeCancha("no-existe")).rejects.toThrow()
   })
 })

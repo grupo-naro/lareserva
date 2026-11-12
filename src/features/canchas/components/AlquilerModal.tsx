@@ -1,12 +1,18 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useEffect, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import type { Espacio, MedioPago } from "@prisma/client"
 import { formatCentavos } from "@/lib/format"
 import type { ConfigCanchasData } from "../config"
 import type { EstadoPago, ReservaCancha } from "../service"
-import { cancelarAlquilerAction, crearAlquilerAction, registrarPagoReservaAction } from "../actions"
+import {
+  cancelarAlquilerAction,
+  cancelarReservaCanchaAction,
+  crearAlquilerAction,
+  registrarPagoReservaAction,
+} from "../actions"
+import { cancelarEventoAction } from "@/features/agenda/actions"
 
 export type ModalAlquiler =
   | { tipo: "nueva"; espacioId: string; hora: number }
@@ -59,6 +65,14 @@ const BOTON_PRIMARIO =
   "flex-1 rounded-lg bg-action py-2 text-sm font-medium text-white hover:bg-action-hover disabled:opacity-50"
 
 function Marco({ titulo, onClose, children }: { titulo: string; onClose: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    function alPresionar(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose()
+    }
+    window.addEventListener("keydown", alPresionar)
+    return () => window.removeEventListener("keydown", alPresionar)
+  }, [onClose])
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-ink/40 p-4" onClick={onClose}>
       <div className="w-full max-w-md rounded-xl border border-line bg-surface p-5" onClick={(e) => e.stopPropagation()}>
@@ -174,8 +188,11 @@ function NuevoAlquiler({
   }
 
   const precioOk = montoValido(precio) && Number(precio) >= 0
+  const puedeGuardar = !isPending && clienteNombre.trim() !== "" && precioOk
 
-  function guardar() {
+  function guardar(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!puedeGuardar) return
     setError(null)
     startTransition(async () => {
       try {
@@ -272,75 +289,73 @@ function NuevoAlquiler({
 
   return (
     <Marco titulo="Nuevo alquiler" onClose={onClose}>
-      <p className="mb-3 text-sm text-ink">
-        {cancha?.nombre} — {fecha}, {horario}
-      </p>
+      <form onSubmit={guardar}>
+        <p className="mb-3 text-sm text-ink">
+          {cancha?.nombre} — {fecha}, {horario}
+        </p>
 
-      {nueve && (
-        <label
-          className={`mb-3 flex items-center gap-2 text-sm ${algunaSeisOcupada ? "text-ink-muted" : "text-ink"}`}
-        >
+        {nueve && (
+          <label
+            className={`mb-3 flex items-center gap-2 text-sm ${algunaSeisOcupada ? "text-ink-muted" : "text-ink"}`}
+          >
+            <input
+              type="checkbox"
+              checked={esNueve}
+              onChange={(e) => elegirNueve(e.target.checked)}
+              disabled={algunaSeisOcupada}
+              className="accent-action"
+            />
+            Cancha 9 (entera)
+            {algunaSeisOcupada && <span className="text-xs">— hay una de 6 ocupada a esta hora</span>}
+          </label>
+        )}
+
+        <div className="mb-4 space-y-2">
           <input
-            type="checkbox"
-            checked={esNueve}
-            onChange={(e) => elegirNueve(e.target.checked)}
-            disabled={algunaSeisOcupada}
-            className="accent-action"
+            autoFocus
+            value={clienteNombre}
+            onChange={(e) => setClienteNombre(e.target.value)}
+            placeholder="Nombre del cliente"
+            className={INPUT}
           />
-          Cancha 9 (entera)
-          {algunaSeisOcupada && <span className="text-xs">— hay una de 6 ocupada a esta hora</span>}
-        </label>
-      )}
-
-      <div className="mb-4 space-y-2">
-        <input
-          value={clienteNombre}
-          onChange={(e) => setClienteNombre(e.target.value)}
-          placeholder="Nombre del cliente"
-          className={INPUT}
-        />
-        <input
-          value={clienteTelefono}
-          onChange={(e) => setClienteTelefono(e.target.value)}
-          placeholder="Teléfono (opcional)"
-          className={INPUT}
-        />
-        <textarea
-          value={notas}
-          onChange={(e) => setNotas(e.target.value)}
-          placeholder="Notas (opcional)"
-          rows={2}
-          className={INPUT}
-        />
-        <label className="block text-xs font-medium text-ink-muted">
-          Precio ($)
           <input
-            type="number"
-            min="0"
-            step="any"
-            inputMode="decimal"
-            value={precio}
-            onChange={(e) => setPrecio(e.target.value)}
-            className={`${INPUT} mt-1`}
+            value={clienteTelefono}
+            onChange={(e) => setClienteTelefono(e.target.value)}
+            placeholder="Teléfono (opcional)"
+            className={INPUT}
           />
-        </label>
-      </div>
+          <textarea
+            value={notas}
+            onChange={(e) => setNotas(e.target.value)}
+            placeholder="Notas (opcional)"
+            rows={2}
+            className={INPUT}
+          />
+          <label className="block text-xs font-medium text-ink-muted">
+            Precio ($)
+            <input
+              type="number"
+              min="0"
+              step="any"
+              inputMode="decimal"
+              value={precio}
+              onChange={(e) => setPrecio(e.target.value)}
+              className={`${INPUT} mt-1`}
+            />
+          </label>
+        </div>
 
-      {error && <p className="mb-3 text-sm text-danger">{error}</p>}
+        {error && <p className="mb-3 text-sm text-danger">{error}</p>}
 
-      <div className="flex gap-2">
-        <button type="button" onClick={onClose} className={BOTON_SECUNDARIO}>
-          Cerrar
-        </button>
-        <button
-          type="button"
-          onClick={guardar}
-          disabled={isPending || !clienteNombre.trim() || !precioOk}
-          className={BOTON_PRIMARIO}
-        >
-          Reservar
-        </button>
-      </div>
+        <div className="flex gap-2">
+          <button type="button" onClick={onClose} className={BOTON_SECUNDARIO}>
+            Cerrar
+          </button>
+          <button type="submit" disabled={!puedeGuardar} className={BOTON_PRIMARIO}>
+            Reservar
+          </button>
+        </div>
+      </form>
     </Marco>
   )
 }
@@ -489,22 +504,60 @@ function DetalleAlquiler({ reserva, onClose }: { reserva: ReservaCancha; onClose
 }
 
 function InfoReserva({ reserva, onClose }: { reserva: ReservaCancha; onClose: () => void }) {
+  const router = useRouter()
+  const [isPending, startTransition] = useTransition()
+  const [error, setError] = useState<string | null>(null)
+  const evento = reserva.evento
+
+  function cancelar() {
+    const pregunta = evento
+      ? `¿Cancelar el evento "${evento.nombre}"? Se cancelan TODOS sus espacios, no solo esta cancha.`
+      : `¿Cancelar la reserva de "${reserva.clienteNombre}"?`
+    if (!window.confirm(pregunta)) return
+    setError(null)
+    startTransition(async () => {
+      try {
+        const resultado = evento
+          ? await cancelarEventoAction(evento.id)
+          : await cancelarReservaCanchaAction(reserva.id)
+        if (!resultado.ok) {
+          setError(resultado.error)
+          return
+        }
+        router.refresh()
+        onClose()
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Error al cancelar")
+      }
+    })
+  }
+
   return (
-    <Marco titulo={reserva.evento ? "Detalle del evento" : "Detalle de la reserva"} onClose={onClose}>
+    <Marco titulo={evento ? "Detalle del evento" : "Detalle de la reserva"} onClose={onClose}>
       <dl className="mb-4 space-y-1">
-        {reserva.evento && <Dato etiqueta="Evento">{reserva.evento.nombre}</Dato>}
+        {evento && <Dato etiqueta="Evento">{evento.nombre}</Dato>}
         <Dato etiqueta="Nombre">{reserva.clienteNombre}</Dato>
         <Dato etiqueta="Cancha">{reserva.espacio.nombre}</Dato>
         <Dato etiqueta="Horario">
           {formatHora(reserva.fechaInicio)} a {formatHora(reserva.fechaFin)}
         </Dato>
       </dl>
-      <p className="mb-4 text-xs text-ink-muted">
-        {reserva.evento ? "Evento cargado" : "Reserva cargada"} desde la Agenda; se gestiona desde ahí.
-      </p>
-      <button type="button" onClick={onClose} className={`${BOTON_SECUNDARIO} w-full`}>
-        Cerrar
-      </button>
+
+      {error && <p className="mb-3 text-sm text-danger">{error}</p>}
+
+      <div className="flex gap-2">
+        <button type="button" onClick={onClose} className={BOTON_SECUNDARIO}>
+          Cerrar
+        </button>
+        <button
+          type="button"
+          onClick={cancelar}
+          disabled={isPending}
+          className="flex-1 rounded-lg border border-danger py-2 text-sm font-medium text-danger hover:bg-danger/10 disabled:opacity-50"
+        >
+          {evento ? "Cancelar evento" : "Cancelar reserva"}
+        </button>
+      </div>
     </Marco>
   )
 }

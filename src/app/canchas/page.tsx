@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { auth } from "@/features/auth/auth"
 import { AppShell } from "@/features/shell/AppShell"
 import { getDiaCanchas } from "@/features/canchas/service"
 import { getConfigCanchas } from "@/features/canchas/config"
@@ -31,6 +32,8 @@ export default async function CanchasPage({
 
   const { config, canchas, reservas } = await getDiaCanchas(fechaYMD)
   const hayCanchasDeSeis = canchas.some((c) => c.tipoCancha === "seis")
+  const faltanPrecios = config.precioSeisCentavos === 0 || config.precioNueveCentavos === 0
+  const esAdmin = faltanPrecios && (await auth())?.user.rol === "admin"
 
   return (
     <AppShell>
@@ -58,6 +61,19 @@ export default async function CanchasPage({
           <SelectorFecha fecha={fechaYMD} basePath="/canchas" />
         </div>
       </div>
+
+      {faltanPrecios && (
+        <div className="mb-4 rounded-lg border border-warn-border bg-warn-bg p-3 text-sm text-warn-text">
+          Todavía no se cargaron los precios de las canchas.{" "}
+          {esAdmin ? (
+            <Link href="/admin/canchas" className="font-medium underline">
+              Cargalos en Configuración de canchas
+            </Link>
+          ) : (
+            "Pedile a un admin que los cargue."
+          )}
+        </div>
+      )}
 
       {hayCanchasDeSeis ? (
         <CanchasGrilla fecha={fechaYMD} config={config} canchas={canchas} reservas={reservas} />
