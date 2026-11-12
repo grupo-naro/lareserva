@@ -1,0 +1,69 @@
+import Link from "next/link"
+import { AppShell } from "@/features/shell/AppShell"
+import { getDiaCanchas } from "@/features/canchas/service"
+import { CanchasGrilla } from "@/features/canchas/components/CanchasGrilla"
+import { SelectorFecha } from "@/features/agenda/components/SelectorFecha"
+
+function formatFechaYMD(d: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+function sumarDias(fechaYMD: string, dias: number) {
+  const d = new Date(`${fechaYMD}T00:00:00`)
+  d.setDate(d.getDate() + dias)
+  return formatFechaYMD(d)
+}
+
+export default async function CanchasPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ fecha?: string }>
+}) {
+  const { fecha } = await searchParams
+  const fechaYMD = fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha : formatFechaYMD(new Date())
+
+  const { config, canchas, reservas } = await getDiaCanchas(fechaYMD)
+  const hayCanchasDeSeis = canchas.some((c) => c.tipoCancha === "seis")
+
+  return (
+    <AppShell>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold tracking-tight text-ink">Canchas — {fechaYMD}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/canchas?fecha=${sumarDias(fechaYMD, -1)}`}
+            className="rounded-lg border border-line px-3 py-1.5 text-sm text-ink hover:bg-canvas"
+          >
+            ← Anterior
+          </Link>
+          <Link
+            href={`/canchas?fecha=${formatFechaYMD(new Date())}`}
+            className="rounded-lg border border-line px-3 py-1.5 text-sm text-ink hover:bg-canvas"
+          >
+            Hoy
+          </Link>
+          <Link
+            href={`/canchas?fecha=${sumarDias(fechaYMD, 1)}`}
+            className="rounded-lg border border-line px-3 py-1.5 text-sm text-ink hover:bg-canvas"
+          >
+            Siguiente →
+          </Link>
+          <SelectorFecha fecha={fechaYMD} basePath="/canchas" />
+        </div>
+      </div>
+
+      {hayCanchasDeSeis ? (
+        <CanchasGrilla fecha={fechaYMD} config={config} canchas={canchas} reservas={reservas} />
+      ) : (
+        <p className="text-sm text-ink-muted">
+          Todavía no hay canchas de 6 cargadas. Pedile a un admin que las agregue en{" "}
+          <Link href="/admin/espacios" className="text-action hover:underline">
+            Espacios
+          </Link>
+          .
+        </p>
+      )}
+    </AppShell>
+  )
+}
