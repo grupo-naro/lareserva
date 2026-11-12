@@ -60,14 +60,17 @@ DO $$
 DECLARE
   n_futbol INTEGER;
 BEGIN
-  SELECT count(*) INTO n_futbol FROM "Espacio" WHERE lower("nombre") IN ('fútbol', 'futbol');
+  SELECT count(*) INTO n_futbol FROM "Espacio"
+    WHERE lower(btrim("nombre")) IN ('fútbol', 'futbol');
 
-  IF n_futbol = 1 THEN
+  IF n_futbol > 1 THEN
+    RAISE EXCEPTION 'Hay % espacios llamados "Fútbol"; la migración de canchas necesita que una persona decida cuál pasa a ser la Cancha 9 (renombrar o desactivar los demás) antes de volver a correrla', n_futbol;
+  ELSIF n_futbol = 1 THEN
     UPDATE "Espacio"
       SET "nombre" = 'Cancha 9', "tipoCancha" = 'nueve'
-      WHERE lower("nombre") IN ('fútbol', 'futbol');
+      WHERE lower(btrim("nombre")) IN ('fútbol', 'futbol');
   ELSE
-    RAISE WARNING 'No se encontró un único espacio "Fútbol"; se crea Cancha 9 nueva y no se migran reservas';
+    RAISE WARNING 'No se encontró un espacio "Fútbol"; se crea Cancha 9 nueva y no se migran reservas';
     INSERT INTO "Espacio" ("id", "nombre", "activo", "orden", "tipoCancha", "createdAt")
       VALUES (gen_random_uuid()::text, 'Cancha 9', true, 100, 'nueve', CURRENT_TIMESTAMP);
   END IF;
