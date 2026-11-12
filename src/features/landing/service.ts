@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma"
-import type { Actividad } from "@prisma/client"
+import { Prisma, type Actividad, type Pack, type PackItem } from "@prisma/client"
+import { slugify } from "./slug"
+import { esFotoPortadaValida } from "./fotos"
 
 export type ActividadSlug =
   | "hidrogel"
@@ -111,4 +113,129 @@ export async function actualizarActividad(id: string, input: ActualizarActividad
   }
 
   return prisma.actividad.update({ where: { id }, data })
+}
+
+// ── Packs ──────────────────────────────────────────────────────────────
+
+export interface PackItemInput {
+  actividadId: string
+  horas: number | null
+  etiqueta: string | null
+}
+
+export interface PackInput {
+  nombre: string
+  slug?: string
+  descripcion: string
+  detalles: string[]
+  fotoPortada: string
+  activo: boolean
+  orden: number
+  items: PackItemInput[]
+}
+
+export type PackConItems = Pack & { items: (PackItem & { actividad: Actividad })[] }
+
+const INCLUDE_ITEMS = {
+  items: { include: { actividad: true }, orderBy: { orden: "asc" } },
+} satisfies Prisma.PackInclude
+
+function normalizarPack(input: PackInput) {
+  const nombre = input.nombre.trim()
+  if (!nombre) throw new Error("El pack necesita un nombre")
+  const slug = slugify(input.slug?.trim() || nombre)
+  if (!slug) throw new Error("El link del pack no puede quedar vacío")
+  if (!esFotoPortadaValida(input.fotoPortada)) {
+    throw new Error("Elegí una foto de portada válida")
+  }
+  if (input.items.length === 0) throw new Error("El pack tiene que incluir al menos una actividad")
+  const items = input.items.map((item, i) => {
+    if (item.horas !== null && (item.horas <= 0 || !Number.isInteger(item.horas * 2))) {
+      throw new Error("Las horas van de a media hora")
+    }
+    const etiqueta = item.etiqueta?.trim() || null
+    return { actividadId: item.actividadId, horas: item.horas, etiqueta, orden: i }
+  })
+  return {
+    nombre,
+    slug,
+    descripcion: input.descripcion.trim(),
+    detalles: input.detalles.map((d) => d.trim()).filter((d) => d.length > 0),
+    fotoPortada: input.fotoPortada,
+    activo: input.activo,
+    orden: input.orden,
+    items,
+  }
+}
+
+function errorSlugRepetido(e: unknown): never {
+  if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+    throw new Error("Ya hay un pack con ese link")
+  }
+  throw e
+}
+
+export async function crearPack(input: PackInput): Promise<Pack> {
+  const { items, ...datos } = normalizarPack(input)
+  try {
+    return await prisma.pack.create({ data: { ...datos, items: { create: items } } })
+  } catch (e) {
+    errorSlugRepetido(e)
+  }
+}
+
+export async function actualizarPack(id: string, input: PackInput): Promise<Pack> {
+  const { items, ...datos } = normalizarPack(input)
+  try {
+    return await prisma.$transaction(async (tx) => {
+      await tx.packItem.deleteMany({ where: { packId: id } })
+      return tx.pack.update({ where: { id }, data: { ...datos, items: { create: items } } })
+    })
+  } catch (e) {
+    errorSlugRepetido(e)
+  }
+}
+
+export function listPacksActivos(): Promise<PackConItems[]> {
+  return prisma.pack.findMany({ where: { activo: true }, orderBy: { orden: "asc" }, include: INCLUDE_ITEMS })
+}
+
+export function listTodosLosPacks(): Promise<PackConItems[]> {
+  return prisma.pack.findMany({ orderBy: { orden: "asc" }, include: INCLUDE_ITEMS })
+}
+
+export function getPackPorId(id: string): Promise<PackConItems | null> {
+  return prisma.pack.findUnique({ where: { id }, include: INCLUDE_ITEMS })
+}
+
+export function getPackActivoPorSlug(slug: string): Promise<PackConItems | null> {
+  return prisma.pack.findFirst({ where: { slug, activo: true }, include: INCLUDE_ITEMS })
+}
+
+function formatearHoras(horas: number): string {
+  return `${String(horas).replace(".", ",")} h`
+}
+
+export interface DetallePack {
+  incluye: { nombre: string; duracion: string | null }[]
+  reglas: { actividad: string; edadMinima: number | null; reglas: string[] }[]
+}
+
+export function armarDetallePack(pack: PackConItems): DetallePack {
+  const incluye = pack.items.map((item) => {
+    const partes = [item.horas !== null ? formatearHoras(item.horas) : null, item.etiqueta].filter(
+      (p): p is string => !!p
+    )
+    return { nombre: item.actividad.nombre, duracion: partes.length ? partes.join(" · ") : null }
+  })
+
+  const vistas = new Set<string>()
+  const reglas: DetallePack["reglas"] = []
+  for (const { actividad } of pack.items) {
+    if (vistas.has(actividad.id)) continue
+    vistas.add(actividad.id)
+    if (actividad.edadMinima === null && actividad.reglas.length === 0) continue
+    reglas.push({ actividad: actividad.nombre, edadMinima: actividad.edadMinima, reglas: actividad.reglas })
+  }
+  return { incluye, reglas }
 }
