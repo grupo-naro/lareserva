@@ -220,4 +220,38 @@ describe("analytics/service — eventos (reservas)", () => {
     expect(tasa.confirmadas).toBe(1)
     expect(tasa.canceladas).toBe(1)
   })
+
+  it("las métricas de agenda no cuentan alquileres de cancha", async () => {
+    const { crearAlquiler } = await import("@/features/canchas/service")
+    const { guardarConfigCanchas } = await import("@/features/canchas/config")
+    await guardarConfigCanchas({
+      precioSeisCentavos: 3000000,
+      precioNueveCentavos: 7000000,
+      senaSugeridaCentavos: 1000000,
+      horaApertura: 9,
+      horaCierre: 25,
+    })
+    const seis = await prisma.espacio.create({ data: { nombre: "6A", tipoCancha: "seis", orden: 1 } })
+    const inicio = new Date()
+    inicio.setDate(inicio.getDate() + 1)
+    inicio.setHours(20, 0, 0, 0)
+    await crearAlquiler({
+      espacioId: seis.id,
+      fechaInicio: inicio,
+      clienteNombre: "Cliente",
+      usuarioCreacionId: usuarioId,
+    })
+    const b = await crearAlquiler({
+      espacioId: seis.id,
+      fechaInicio: new Date(inicio.getTime() + 3600000),
+      clienteNombre: "Cliente",
+      usuarioCreacionId: usuarioId,
+    })
+    await cancelarReserva(b.id)
+
+    const rango = { desde: new Date(Date.now() - 86400000), hasta: new Date(Date.now() + 30 * 86400000) }
+    expect(await getReservasPorDia(rango)).toEqual([])
+    expect(await getOcupacionPorEspacio(rango, 10)).toEqual([])
+    expect(await getTasaCancelacion(rango)).toEqual({ confirmadas: 0, canceladas: 0 })
+  })
 })
