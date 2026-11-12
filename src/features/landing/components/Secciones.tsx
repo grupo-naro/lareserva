@@ -32,17 +32,17 @@ export function Hero() {
             </Link>
           </div>
         </div>
-        <div className="relative -mx-4 h-[26rem] sm:-mx-6 md:mx-0 md:h-auto md:min-h-[38rem]">
+        <div className="relative -mx-4 h-104 sm:-mx-6 md:mx-0 md:h-auto md:min-h-152">
           <Image
             src={FOTO_HERO.src}
             alt={FOTO_HERO.alt}
             fill
             priority
             sizes="(min-width: 768px) 45vw, 100vw"
-            className="object-cover object-[center_40%] md:rounded-b-[2rem]"
+            className="object-cover object-[center_40%] md:rounded-b-4xl"
           />
-          <div className="absolute inset-y-0 left-0 hidden w-24 bg-gradient-to-r from-asfalto to-transparent md:block" />
-          <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-asfalto to-transparent md:hidden" />
+          <div className="absolute inset-y-0 left-0 hidden w-24 bg-linear-to-r from-asfalto to-transparent md:block" />
+          <div className="absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-asfalto to-transparent md:hidden" />
         </div>
       </div>
     </section>
@@ -78,12 +78,12 @@ function TarjetaActividad({ actividad, foto, grande }: { actividad: Actividad; f
   const color = colorDe(actividad.slug)
   return (
     <article
-      className={`group relative flex min-h-56 flex-col justify-end overflow-hidden rounded-2xl bg-cubierta ${grande ? "sm:col-span-2 sm:row-span-2 sm:min-h-[30rem]" : ""}`}
+      className={`group relative flex min-h-56 flex-col justify-end overflow-hidden rounded-2xl bg-cubierta ${grande ? "sm:col-span-2 sm:row-span-2 sm:min-h-120" : ""}`}
     >
       {foto ? (
         <>
           <Image src={foto.src} alt={foto.alt} fill sizes={grande ? "(min-width: 640px) 60vw, 100vw" : "(min-width: 640px) 30vw, 100vw"} className="object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-t from-asfalto via-asfalto/40 to-transparent" />
+          <div className="absolute inset-0 bg-linear-to-t from-asfalto via-asfalto/40 to-transparent" />
         </>
       ) : (
         <div className="absolute inset-0" style={{ background: `radial-gradient(circle at 75% 25%, ${color}55, transparent 60%)` }} aria-hidden>
@@ -242,7 +242,7 @@ export function Ubicacion() {
           src={`https://www.google.com/maps?q=${NEGOCIO.lat},${NEGOCIO.lng}&z=15&output=embed`}
           loading="lazy"
           referrerPolicy="no-referrer-when-downgrade"
-          className="h-80 w-full rounded-2xl border-0 grayscale-[30%]"
+          className="h-80 w-full rounded-2xl border-0 grayscale-30"
         />
       </div>
     </section>
