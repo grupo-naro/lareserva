@@ -29,9 +29,29 @@ export function WebPublica({
             <Link href="/#preguntas" className="hover:text-hueso">Preguntas</Link>
             <Link href="/#como-llegar" className="hover:text-hueso">Cómo llegar</Link>
           </nav>
-          <span className="hidden md:block">
-            <BotonWhatsapp mensaje={mensajeWhatsapp} tamano="chico" />
-          </span>
+          <div className="flex items-center gap-1 sm:gap-2">
+            <a
+              href={NEGOCIO.instagram}
+              target="_blank"
+              rel="noopener"
+              aria-label="Instagram de La Revancha"
+              className="rounded-full p-2 text-hueso-suave transition-colors hover:text-hueso focus-visible:outline-2 focus-visible:outline-hueso"
+            >
+              <IconoInstagram />
+            </a>
+            <a
+              href={NEGOCIO.facebook}
+              target="_blank"
+              rel="noopener"
+              aria-label="Facebook de La Revancha"
+              className="rounded-full p-2 text-hueso-suave transition-colors hover:text-hueso focus-visible:outline-2 focus-visible:outline-hueso"
+            >
+              <IconoFacebook />
+            </a>
+            <span className="ml-2 hidden md:block">
+              <BotonWhatsapp mensaje={mensajeWhatsapp} tamano="chico" />
+            </span>
+          </div>
         </div>
       </header>
 
@@ -71,6 +91,24 @@ export function WebPublica({
       </div>
       <div className="h-20 md:hidden" aria-hidden />
     </div>
+  )
+}
+
+function IconoInstagram() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className="h-5 w-5 fill-none stroke-current" strokeWidth={1.8}>
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.5" cy="6.5" r="1" className="fill-current stroke-none" />
+    </svg>
+  )
+}
+
+function IconoFacebook() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className="h-5 w-5 fill-current">
+      <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4a20 20 0 0 0-2.2-.1c-2.2 0-3.7 1.3-3.7 3.8v2.4H8.1v3h2.5V21h2.9Z" />
+    </svg>
   )
 }
 
