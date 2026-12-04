@@ -96,6 +96,17 @@ export const NAV_GROUPS: NavGroupDef[] = [
     ],
   },
   {
+    label: "Bot",
+    items: [
+      {
+        href: "/admin/bot",
+        label: "WhatsApp",
+        descripcion: "Mensajes prearmados y configuración del bot de eventos.",
+        adminOnly: true,
+      },
+    ],
+  },
+  {
     label: "Analíticas",
     items: [
       {

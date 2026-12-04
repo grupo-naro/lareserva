@@ -308,3 +308,32 @@ model PackItem {
 
   @@index([packId])
 }
+
+// Bot de WhatsApp de eventos: mensajes prearmados y configuración, editables
+// desde el panel (Bot → WhatsApp). n8n los lee por /api/bot/conocimiento.
+enum TipoMensajeBot {
+  presentacion
+  derivacion
+  alquiler_cancha
+}
+
+model MensajeBot {
+  id        String         @id @default(cuid())
+  tipo      TipoMensajeBot
+  titulo    String
+  texto     String
+  orden     Int            @default(0)
+  activo    Boolean        @default(true)
+  updatedAt DateTime       @updatedAt
+}
+
+model ConfigBot {
+  id                String   @id @default("unica")
+  activo            Boolean  @default(false)
+  modoPrueba        Boolean  @default(true)
+  whatsappEncargado String?
+  horasSilencio     Int      @default(12)
+  numerosPrueba     String[]
+  numerosExcluidos  String[]
+  updatedAt         DateTime @updatedAt
+}
