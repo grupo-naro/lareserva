@@ -45,7 +45,15 @@ Asignarlas en el workflow **"La Revancha — Bot eventos"**:
 - **Gemini** → *Gemini transcribir*, *Gemini clasificar* y *Gemini redactar*.
 - **La Revancha Webhook** → *Webhook Evolution*.
 
-## 4. Evolution: vincular el número
+## 4. WhatsApp Business: apagar las respuestas automáticas
+
+En el celular del complejo, **WhatsApp Business → Herramientas para la
+empresa**: desactivar el **mensaje de bienvenida** y el **mensaje de
+ausencia**. Esos mensajes salen "desde el celular", y el bot los tomaría
+como si el encargado hubiera respondido a mano: se callaría con cada cliente
+nuevo.
+
+## 4b. Evolution: vincular el número
 
 1. Crear en Evolution la instancia **`larevancha`**.
 2. Escanear el QR desde el celular del complejo: **WhatsApp Business →
@@ -64,7 +72,13 @@ En **Bot → WhatsApp**:
 2. Revisar el mensaje de derivación y el de alquiler de cancha.
 3. Configuración: **WhatsApp del encargado** (recibe los informes), **números
    de prueba** (el tuyo y los que vayan a probar), **números excluidos**
-   (dueño, personal). Dejar **modo prueba** encendido y tildar **Bot activo**.
+   (dueño, personal). Dejar **modo prueba** encendido y tildar **Bot activo**
+   (el panel no deja activarlo sin el WhatsApp del encargado).
+
+Contactos que WhatsApp identifica con un ID interno (`@lid`) en lugar del
+número pueden no coincidir con las listas de prueba o excluidos. Si un número
+de prueba no recibe respuesta, revisá en n8n el `numero` que llegó en el nodo
+"Extraer" y agregá ese valor a la lista.
 
 Revisá también **Web → Actividades**: el bot usa esas edades y reglas para
 responder (por ejemplo, la edad mínima del hidrogel).
@@ -74,7 +88,10 @@ responder (por ejemplo, la edad mínima del hidrogel).
 1. Activar el workflow **"La Revancha — Bot eventos"** en n8n.
 2. Desde un número de prueba, escribir como cliente:
    - "Hola, quiero saber de los eventos" → llega el paquete de presentación.
-   - "¿Desde qué edad es el hidrogel?" → responde con lo cargado.
+   - "¿Desde qué edad es el hidrogel?" → **tiene que responder**. Si no
+     responde, el bot confundió sus propios mensajes con el encargado:
+     revisá en n8n la ejecución del mensaje del paquete (nodo "¿Escribió el
+     encargado?") antes de seguir.
    - "¿Tenés para el primer finde de enero? Somos 15 de 12 años" → mensaje de
      derivación al cliente e informe al WhatsApp del encargado.
    - Escribir otra vez → el bot no responde (silencio tras derivar).
