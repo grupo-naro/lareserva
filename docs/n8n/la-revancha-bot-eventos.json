@@ -1,0 +1,1407 @@
+{
+  "name": "La Revancha — Bot eventos",
+  "nodes": [
+    {
+      "id": "wh",
+      "name": "Webhook Evolution",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "path": "wa-larevancha",
+        "httpMethod": "POST",
+        "responseMode": "onReceived",
+        "authentication": "headerAuth"
+      }
+    },
+    {
+      "id": "ext",
+      "name": "Extraer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Normaliza el evento de Evolution. Descarta grupos, estados y mensajes viejos.\nconst evt = $input.first().json.body || {};\nconst data = evt.data || {};\nconst key = data.key || {};\nconst remoteJid = key.remoteJid || '';\nif (!remoteJid || remoteJid.endsWith('@g.us') || remoteJid === 'status@broadcast') return [];\nconst ts = Number(data.messageTimestamp) || 0;\nif (ts && Math.floor(Date.now() / 1000) - ts > 180) return [];\nconst ralt = key.remoteJidAlt || '';\nconst jid = ralt.endsWith('@s.whatsapp.net') ? ralt : remoteJid;\nconst numero = jid.split('@')[0].replace(/\\D/g, '');\nconst msg = data.message || {};\nconst texto = ((msg.conversation != null ? msg.conversation : (msg.extendedTextMessage && msg.extendedTextMessage.text)) || '').trim();\nconst aud = msg.audioMessage || null;\nconst multimedia = !!(msg.imageMessage || msg.videoMessage || msg.documentMessage || msg.stickerMessage);\nif (!texto && !aud && !multimedia) return [];\nlet tipo = 'texto';\nif (!texto && aud) tipo = 'audio';\nelse if (!texto) tipo = 'multimedia';\nconst tz = 'America/Argentina/Buenos_Aires';\nconst fmt = new Intl.DateTimeFormat('es-AR', { timeZone: tz, weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit' });\nconst p = Object.fromEntries(fmt.formatToParts(new Date()).map((x) => [x.type, x.value]));\nreturn [{ json: { numero, destino: jid, remoteJid, texto, tipo, fromMe: key.fromMe === true, msgId: key.id || '', pushName: data.pushName || '', mimeAudio: (aud && aud.mimetype) || 'audio/ogg', hoy: p.year + '-' + p.month + '-' + p.day, diaSemana: p.weekday } }];"
+      }
+    },
+    {
+      "id": "ifp",
+      "name": "¿Propio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "options": {},
+        "conditions": {
+          "options": {
+            "version": 2,
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.fromMe }}",
+              "rightValue": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "rgb",
+      "name": "¿Lo mandó el bot?",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        660,
+        -200
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "operation": "get",
+        "key": "={{ 'larevancha:enviado:' + $('Entrada').first().json.msgId }}",
+        "keyType": "string",
+        "propertyName": "enviado",
+        "options": {}
+      }
+    },
+    {
+      "id": "ifb",
+      "name": "¿Escribió el encargado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -200
+      ],
+      "parameters": {
+        "options": {},
+        "conditions": {
+          "options": {
+            "version": 2,
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ !$json.enviado && !$json.error }}",
+              "rightValue": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "enc",
+      "name": "Entrada encargado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -200
+      ],
+      "parameters": {
+        "jsCode": "// Mensaje propio (fromMe): todavia no sabemos si lo mando el bot o el encargado a mano.\n// Se chequea despues de tomar el lock, cuando el bot ya registro los IDs que envio.\nreturn [{ json: Object.assign({}, $('Extraer').first().json, { origen: 'propio' }) }];"
+      }
+    },
+    {
+      "id": "ifa",
+      "name": "¿Audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        100
+      ],
+      "parameters": {
+        "options": {},
+        "conditions": {
+          "options": {
+            "version": 2,
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $json.tipo }}",
+              "rightValue": "audio"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "evb",
+      "name": "Evolution audio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        260
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "http://evolution:8080/chat/getBase64FromMediaMessage/larevancha",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: { key: { id: $json.msgId, remoteJid: $json.remoteJid, fromMe: false } } }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "gtr",
+      "name": "Gemini transcribir",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        260
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Transcribi este audio de WhatsApp (espanol rioplatense, consultas por eventos y cumpleanos en un complejo recreativo). Devolve SOLO la transcripcion, sin comillas ni texto extra.' }, { inline_data: { mime_type: $('Extraer').first().json.mimeAudio, data: ($json.base64 || $json.media || '') } }] }], generationConfig: { temperature: 0 } }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "tau",
+      "name": "Texto del audio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        260
+      ],
+      "parameters": {
+        "jsCode": "const E = $('Extraer').first().json;\nlet t = '';\ntry { t = ($json.candidates[0].content.parts[0].text || '').trim(); } catch (e) {}\nreturn [{ json: Object.assign({}, E, { texto: t, tipo: t ? 'texto' : 'multimedia' }) }];"
+      }
+    },
+    {
+      "id": "mar",
+      "name": "Marcar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        100
+      ],
+      "parameters": {
+        "jsCode": "const E = $input.first().json;\nconst myToken = Date.now() + '-' + Math.random().toString(36).slice(2);\nreturn [{ json: Object.assign({}, E, { myToken, entry: JSON.stringify({ t: myToken, x: E.tipo === 'texto' ? (E.texto || '') : '' }) }) }];"
+      }
+    },
+    {
+      "id": "buf",
+      "name": "Bufferear",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        100
+      ],
+      "parameters": {
+        "operation": "push",
+        "list": "=larevancha:buf:{{ $json.numero }}",
+        "tail": true,
+        "messageData": "={{ $json.entry }}"
+      }
+    },
+    {
+      "id": "wai",
+      "name": "Esperar 30s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        100
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 30,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "lbu",
+      "name": "Leer buffer",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        2200,
+        100
+      ],
+      "parameters": {
+        "operation": "get",
+        "key": "=larevancha:buf:{{ $('Marcar').item.json.numero }}",
+        "keyType": "list",
+        "propertyName": "bufItems",
+        "options": {}
+      }
+    },
+    {
+      "id": "ult",
+      "name": "¿Último?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Solo sigue la ejecucion del ultimo mensaje de la rafaga; junta todos los textos.\nconst E = $('Marcar').first().json;\nlet items = $json.bufItems;\nif (!Array.isArray(items)) items = items ? [items] : [];\nconst parsed = items.map((s) => { try { return JSON.parse(s); } catch (e) { return { t: '', x: String(s || '') }; } });\nconst last = parsed[parsed.length - 1] || {};\nif (last.t !== E.myToken) return [];\nconst textos = parsed.map((p) => (p.x || '').trim()).filter(Boolean);\nreturn [{ json: Object.assign({}, E, { texto: textos.join('. '), tipo: textos.length ? 'texto' : 'multimedia', origen: 'cliente' }) }];"
+      }
+    },
+    {
+      "id": "clr",
+      "name": "Limpiar buffer",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        2640,
+        100
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "operation": "delete",
+        "key": "=larevancha:buf:{{ $('Marcar').item.json.numero }}"
+      }
+    },
+    {
+      "id": "msj",
+      "name": "Mensaje cliente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        100
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: $('¿Último?').first().json }];"
+      }
+    },
+    {
+      "id": "ent",
+      "name": "Entrada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $input.all();"
+      }
+    },
+    {
+      "id": "lck",
+      "name": "Tomar lock",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        3300,
+        0
+      ],
+      "parameters": {
+        "operation": "incr",
+        "key": "={{ 'larevancha:lock:' + $('Entrada').first().json.numero }}",
+        "expire": false
+      }
+    },
+    {
+      "id": "ifl",
+      "name": "¿Lock libre?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        0
+      ],
+      "parameters": {
+        "options": {},
+        "conditions": {
+          "options": {
+            "version": 2,
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              },
+              "leftValue": "={{ Number($json['larevancha:lock:' + $('Entrada').first().json.numero]) }}",
+              "rightValue": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "wlk",
+      "name": "Esperar lock",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3520,
+        220
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 8,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "rct",
+      "name": "Leer contexto",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        3740,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "operation": "get",
+        "key": "=larevancha:ctx:{{ $('Entrada').first().json.numero }}",
+        "keyType": "string",
+        "propertyName": "ctxRaw",
+        "options": {}
+      }
+    },
+    {
+      "id": "con",
+      "name": "Conocimiento",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3960,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "parameters": {
+        "method": "GET",
+        "url": "https://larevancha.gruponaro.com.ar/api/bot/conocimiento",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "pre",
+      "name": "Preparar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4180,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Arma el pedido de clasificacion a Gemini (intencion + datos del evento).\nconst E = $('Entrada').first().json;\nconst K = $('Conocimiento').first().json;\nconst clasificar = E.origen === 'cliente' && E.tipo === 'texto' && !!E.texto;\nconst acts = (K.actividades || []).map((a) => a.nombre).join(', ');\nconst packs = (K.packs || []).map((p) => p.nombre).join(', ') || 'ninguno';\nconst sys = 'Clasificas mensajes de WhatsApp que llegan a La Revancha Club House, un complejo en Mariano Acosta (Merlo) para cumpleanos, despedidas y eventos. Actividades: ' + acts + '. Packs: ' + packs + '. Hoy es ' + E.hoy + ' (' + E.diaSemana + '). Intenciones: info_evento (quiere saber sobre eventos, cumpleanos, despedidas o las actividades, sin pregunta puntual), duda (pregunta algo concreto: edades, cuanta gente, que incluye, como es una actividad, si se puede llevar comida, ubicacion, horarios), quiere_reservar (quiere concretar: pregunta si hay lugar o disponibilidad para una fecha, pide reservar, pregunta como senar o pagar, propone un dia), precio (pregunta cuanto sale o el precio), humano (pide hablar con una persona o el encargado), alquiler_cancha (quiere alquilar una cancha de futbol para jugar, no para un evento), saludo (solo saluda), otro (cualquier otra cosa). Si el mensaje pregunta por disponibilidad o fecha para un evento es quiere_reservar aunque tambien pregunte otras cosas. Extrae solo lo que el cliente dice: motivo (cumpleanos, despedida, evento de empresa, otro), actividades (nombres de la lista que menciona), pack (nombre exacto de la lista si lo menciona), personas (numero entero), edades (texto corto, ej: 12 a 13 anos, adultos), fechaTentativa (texto corto como lo dijo, ej: primer finde de enero, sabado 14 a la tarde), nombre (si se presenta), notas (pedido especial relevante). Lo que no diga va en null.';\nconst S = { type: 'string', nullable: true };\nconst schema = { type: 'object', properties: { intencion: { type: 'string', enum: ['info_evento', 'duda', 'quiere_reservar', 'precio', 'humano', 'alquiler_cancha', 'saludo', 'otro'] }, motivo: S, actividades: { type: 'array', items: { type: 'string' }, nullable: true }, pack: S, personas: { type: 'integer', nullable: true }, edades: S, fechaTentativa: S, nombre: S, notas: S }, required: ['intencion'] };\nconst geminiBody = { systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: E.texto || '' }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: schema } };\nreturn [{ json: { clasificar, geminiBody } }];"
+      }
+    },
+    {
+      "id": "ifc",
+      "name": "¿Clasificar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        4400,
+        0
+      ],
+      "parameters": {
+        "options": {},
+        "conditions": {
+          "options": {
+            "version": 2,
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.clasificar }}",
+              "rightValue": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gcl",
+      "name": "Gemini clasificar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4620,
+        -120
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.geminiBody) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "lcl",
+      "name": "Leer clasificación",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4840,
+        -120
+      ],
+      "parameters": {
+        "jsCode": "const INT = ['info_evento', 'duda', 'quiere_reservar', 'precio', 'humano', 'alquiler_cancha', 'saludo', 'otro'];\nlet c = null;\ntry { c = JSON.parse($json.candidates[0].content.parts[0].text); } catch (e) {}\nif (!c || !INT.includes(c.intencion)) c = { intencion: 'otro' };\nconst datos = {};\nfor (const k of ['motivo', 'pack', 'edades', 'fechaTentativa', 'nombre', 'notas']) if (typeof c[k] === 'string' && c[k].trim()) datos[k] = c[k].trim();\nif (Number.isInteger(c.personas) && c.personas > 0) datos.personas = c.personas;\nif (Array.isArray(c.actividades)) { const a = c.actividades.filter((x) => typeof x === 'string' && x.trim()); if (a.length) datos.actividades = a; }\nreturn [{ json: { clasificacion: { intencion: c.intencion, datos } } }];"
+      }
+    },
+    {
+      "id": "bde",
+      "name": "Entrada decidir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5060,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const E = $('Entrada').first().json;\n// Un mensaje propio que llego hasta aca no lo mando el bot: lo escribio el encargado.\nconst origen = E.origen === 'propio' ? 'encargado' : E.origen;\nlet ctx = null;\ntry { const r = $('Leer contexto').first().json.ctxRaw; if (r) ctx = JSON.parse(r); } catch (e) {}\nlet clasificacion = null;\nif (origen === 'cliente' && E.tipo === 'texto') {\n  clasificacion = $('Leer clasificación').isExecuted ? $('Leer clasificación').first().json.clasificacion : { intencion: 'otro', datos: {} };\n}\nreturn [{ json: { body: { numero: E.numero, nombrePerfil: E.pushName || '', texto: E.texto || '', origen, tipo: E.tipo === 'texto' ? 'texto' : 'multimedia', ctx, clasificacion } } }];"
+      }
+    },
+    {
+      "id": "dec",
+      "name": "Decidir",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5280,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "parameters": {
+        "method": "POST",
+        "url": "https://larevancha.gruponaro.com.ar/api/bot/decidir",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "gct",
+      "name": "Guardar contexto",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        5500,
+        0
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "operation": "set",
+        "key": "=larevancha:ctx:{{ $('Entrada').first().json.numero }}",
+        "value": "={{ JSON.stringify($('Decidir').first().json.ctx) }}",
+        "keyType": "string",
+        "expire": true,
+        "ttl": 2592000
+      }
+    },
+    {
+      "id": "pla",
+      "name": "Plan de envío",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5720,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Traduce la decision a mensajes concretos; si hace falta, arma el pedido de redaccion a Gemini.\nconst S = $('Decidir').first().json;\nconst E = $('Entrada').first().json;\nconst K = $('Conocimiento').first().json;\nconst envios = [];\nlet redactarIdx = -1;\nfor (const m of (S.aCliente || [])) {\n  if (m.tipo === 'texto') envios.push({ destino: E.destino, texto: m.texto });\n  else { redactarIdx = envios.length; envios.push({ destino: E.destino, texto: null }); }\n}\nif (S.alEncargado && K.config && K.config.whatsappEncargado) envios.push({ destino: K.config.whatsappEncargado, texto: S.alEncargado });\nlet redactarBody = null;\nif (redactarIdx >= 0) {\n  const acts = (K.actividades || []).map((a) => '- ' + a.nombre + ': ' + a.descripcion + (a.edadMinima != null ? ' Edad minima: ' + a.edadMinima + ' anos.' : '') + (a.reglas && a.reglas.length ? ' Reglas: ' + a.reglas.join('; ') + '.' : '')).join('\\n');\n  const packs = (K.packs || []).map((p) => '- ' + p.nombre + ': ' + p.descripcion + ' Incluye: ' + p.incluye.map((i) => i.nombre + (i.duracion ? ' (' + i.duracion + ')' : '')).join(', ') + '. ' + (p.detalles || []).join('. ') + ' Mas info: ' + p.url).join('\\n');\n  const material = 'MENSAJES DE PRESENTACION (informacion oficial):\\n' + (K.mensajes.presentacion || []).join('\\n---\\n') + '\\n\\nACTIVIDADES:\\n' + acts + '\\n\\nPACKS:\\n' + (packs || 'ninguno') + '\\n\\nUBICACION: ' + K.negocio.ubicacion + ' (' + K.negocio.maps + '). Instagram: ' + K.negocio.instagram + '. Web: ' + K.negocio.web;\n  const datos = (S.ctx && S.ctx.datos) || {};\n  const sys = 'Atendes el WhatsApp de La Revancha Club House (eventos y cumpleanos en Mariano Acosta, Merlo). Responde el ultimo mensaje del cliente en espanol rioplatense, breve (1 a 3 frases), cordial y directo, como una persona del complejo. Usa SOLO el material de abajo. Si la respuesta no esta en el material, deci que eso lo confirma el area de reservas y ofrece pasarlo cuando quiera reservar. NUNCA inventes precios, disponibilidad, fechas, edades, horarios ni reglas. No repitas los mensajes de presentacion completos. No saludes salvo que el cliente salude en este mensaje. Si todavia no sabes cuantas personas son, sus edades o la fecha tentativa, podes preguntar UNA de esas cosas al final, de forma natural. Datos ya conocidos del evento: ' + JSON.stringify(datos) + '\\n\\n' + material;\n  redactarBody = { systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: E.texto || '' }] }], generationConfig: { temperature: 0.5 } };\n}\nreturn [{ json: { envios, redactarIdx, redactarBody } }];"
+      }
+    },
+    {
+      "id": "ifr",
+      "name": "¿Redactar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        5940,
+        0
+      ],
+      "parameters": {
+        "options": {},
+        "conditions": {
+          "options": {
+            "version": 2,
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              },
+              "leftValue": "={{ $json.redactarIdx }}",
+              "rightValue": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "grd",
+      "name": "Gemini redactar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6160,
+        -120
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.redactarBody) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "ins",
+      "name": "Insertar respuesta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6380,
+        -120
+      ],
+      "parameters": {
+        "jsCode": "const P = JSON.parse(JSON.stringify($('Plan de envío').first().json));\nlet t = '';\ntry { t = ($json.candidates[0].content.parts[0].text || '').trim(); } catch (e) {}\nif (!t) t = 'Perdón, no te entendí bien. ¿Me lo contás de nuevo? Si ya querés reservar, avisame y te paso con el área de reservas.';\nP.envios[P.redactarIdx].texto = t;\nreturn [{ json: P }];"
+      }
+    },
+    {
+      "id": "exp",
+      "name": "Expandir envíos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6600,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const P = $input.first().json;\nconst out = (P.envios || []).filter((e) => e.texto).map((e) => ({ json: e }));\nreturn out.length ? out : [{ json: { skip: true } }];"
+      }
+    },
+    {
+      "id": "ifh",
+      "name": "¿Hay envíos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        6820,
+        0
+      ],
+      "parameters": {
+        "options": {},
+        "conditions": {
+          "options": {
+            "version": 2,
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "operator": {
+                "type": "boolean",
+                "operation": "notEquals"
+              },
+              "leftValue": "={{ $json.skip === true }}",
+              "rightValue": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "snd",
+      "name": "Enviar Evolution",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        7040,
+        -120
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "parameters": {
+        "method": "POST",
+        "url": "http://evolution:8080/message/sendText/larevancha",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ number: $json.destino, text: $json.texto }) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1500
+            }
+          },
+          "timeout": 20000
+        }
+      }
+    },
+    {
+      "id": "mke",
+      "name": "Registrar enviado",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        7260,
+        -120
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "operation": "set",
+        "key": "=larevancha:enviado:{{ ($json.key && $json.key.id) || 'sin-id' }}",
+        "value": "1",
+        "keyType": "string",
+        "expire": true,
+        "ttl": 604800
+      }
+    },
+    {
+      "id": "unl",
+      "name": "Liberar lock",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        7480,
+        0
+      ],
+      "executeOnce": true,
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "operation": "delete",
+        "key": "=larevancha:lock:{{ $('Entrada').first().json.numero }}"
+      }
+    },
+    {
+      "id": "ttl",
+      "name": "Fijar TTL lock",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        3520,
+        -160
+      ],
+      "parameters": {
+        "operation": "set",
+        "key": "={{ 'larevancha:lock:' + $('Entrada').first().json.numero }}",
+        "value": "1",
+        "keyType": "string",
+        "expire": true,
+        "ttl": 240
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "rei",
+      "name": "¿Reintentar?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        220
+      ],
+      "parameters": {
+        "jsCode": "// Corta la espera si el lock sigue tomado ~2 minutos (manda el email de error).\nif ($runIndex >= 15) throw new Error('Lock ocupado por mas de 2 minutos para ' + $('Entrada').first().json.numero);\nreturn $input.all();"
+      }
+    },
+    {
+      "id": "esp",
+      "name": "¿Es propio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        -160
+      ],
+      "parameters": {
+        "options": {},
+        "conditions": {
+          "options": {
+            "version": 2,
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $('Entrada').first().json.origen }}",
+              "rightValue": "propio"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "unle",
+      "name": "Liberar lock (error)",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        4620,
+        300
+      ],
+      "parameters": {
+        "operation": "delete",
+        "key": "={{ 'larevancha:lock:' + $('Entrada').first().json.numero }}"
+      },
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    },
+    {
+      "id": "fal",
+      "name": "Fallar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4840,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Relanza el error (despues de liberar el lock) para que llegue el email de errores.\nconst numero = $('Entrada').first().json.numero;\nif (numero !== undefined) throw new Error('Fallo la API de La Revancha (conocimiento o decidir) para ' + numero);\nreturn $input.all();"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Evolution": {
+      "main": [
+        [
+          {
+            "node": "Extraer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraer": {
+      "main": [
+        [
+          {
+            "node": "¿Propio?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Propio?": {
+      "main": [
+        [
+          {
+            "node": "Entrada encargado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Audio?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Lo mandó el bot?": {
+      "main": [
+        [
+          {
+            "node": "¿Escribió el encargado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada encargado": {
+      "main": [
+        [
+          {
+            "node": "Entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Audio?": {
+      "main": [
+        [
+          {
+            "node": "Evolution audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Marcar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evolution audio": {
+      "main": [
+        [
+          {
+            "node": "Gemini transcribir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini transcribir": {
+      "main": [
+        [
+          {
+            "node": "Texto del audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Texto del audio": {
+      "main": [
+        [
+          {
+            "node": "Marcar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Marcar": {
+      "main": [
+        [
+          {
+            "node": "Bufferear",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bufferear": {
+      "main": [
+        [
+          {
+            "node": "Esperar 30s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar 30s": {
+      "main": [
+        [
+          {
+            "node": "Leer buffer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer buffer": {
+      "main": [
+        [
+          {
+            "node": "¿Último?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Último?": {
+      "main": [
+        [
+          {
+            "node": "Limpiar buffer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limpiar buffer": {
+      "main": [
+        [
+          {
+            "node": "Mensaje cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje cliente": {
+      "main": [
+        [
+          {
+            "node": "Entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada": {
+      "main": [
+        [
+          {
+            "node": "Tomar lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tomar lock": {
+      "main": [
+        [
+          {
+            "node": "¿Lock libre?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar lock": {
+      "main": [
+        [
+          {
+            "node": "Tomar lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer contexto": {
+      "main": [
+        [
+          {
+            "node": "Conocimiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conocimiento": {
+      "main": [
+        [
+          {
+            "node": "Preparar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Liberar lock (error)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar": {
+      "main": [
+        [
+          {
+            "node": "¿Clasificar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Clasificar?": {
+      "main": [
+        [
+          {
+            "node": "Gemini clasificar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Entrada decidir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini clasificar": {
+      "main": [
+        [
+          {
+            "node": "Leer clasificación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer clasificación": {
+      "main": [
+        [
+          {
+            "node": "Entrada decidir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada decidir": {
+      "main": [
+        [
+          {
+            "node": "Decidir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decidir": {
+      "main": [
+        [
+          {
+            "node": "Guardar contexto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Liberar lock (error)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar contexto": {
+      "main": [
+        [
+          {
+            "node": "Plan de envío",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan de envío": {
+      "main": [
+        [
+          {
+            "node": "¿Redactar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Redactar?": {
+      "main": [
+        [
+          {
+            "node": "Gemini redactar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Expandir envíos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini redactar": {
+      "main": [
+        [
+          {
+            "node": "Insertar respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insertar respuesta": {
+      "main": [
+        [
+          {
+            "node": "Expandir envíos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expandir envíos": {
+      "main": [
+        [
+          {
+            "node": "¿Hay envíos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay envíos?": {
+      "main": [
+        [
+          {
+            "node": "Enviar Evolution",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Liberar lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar Evolution": {
+      "main": [
+        [
+          {
+            "node": "Registrar enviado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar enviado": {
+      "main": [
+        [
+          {
+            "node": "Liberar lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Lock libre?": {
+      "main": [
+        [
+          {
+            "node": "Fijar TTL lock",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Reintentar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Reintentar?": {
+      "main": [
+        [
+          {
+            "node": "Esperar lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fijar TTL lock": {
+      "main": [
+        [
+          {
+            "node": "¿Es propio?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es propio?": {
+      "main": [
+        [
+          {
+            "node": "¿Lo mandó el bot?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Leer contexto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Escribió el encargado?": {
+      "main": [
+        [
+          {
+            "node": "Leer contexto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Liberar lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Liberar lock (error)": {
+      "main": [
+        [
+          {
+            "node": "Fallar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Argentina/Buenos_Aires",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  }
+}

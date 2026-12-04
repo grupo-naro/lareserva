@@ -1,0 +1,107 @@
+{
+  "name": "La Revancha — Bot activación (chats recientes en silencio)",
+  "nodes": [
+    {
+      "id": "man",
+      "name": "Ejecutar a mano",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "fch",
+      "name": "Chats de Evolution",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://evolution:8080/chat/findChats/larevancha",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "id": "rec",
+      "name": "Chats últimos 7 días",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Chats individuales con actividad en los ultimos 7 dias: el bot arranca callado en esos.\nconst limite = Date.now() - 7 * 24 * 3600 * 1000;\nconst ahora = Date.now();\nconst chats = $input.all().flatMap((i) => Array.isArray(i.json) ? i.json : [i.json]);\nconst vistos = new Set();\nconst out = [];\nfor (const c of chats) {\n  const jid = c.remoteJid || c.id || '';\n  if (!jid || jid.endsWith('@g.us') || jid === 'status@broadcast') continue;\n  const lm = c.lastMessage || {};\n  const tsSeg = Number(lm.messageTimestamp) || 0;\n  const ts = tsSeg ? tsSeg * 1000 : (Date.parse(c.updatedAt || '') || 0);\n  if (ts < limite) continue;\n  const numero = jid.split('@')[0].replace(/\\D/g, '');\n  if (!numero || vistos.has(numero)) continue;\n  vistos.add(numero);\n  out.push({ json: { numero, ctx: JSON.stringify({ etapa: 'derivado', paqueteEnviado: true, derivadoEn: ahora, datos: {} }) } });\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "set",
+      "name": "Marcar derivado",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "operation": "set",
+        "key": "=larevancha:ctx:{{ $json.numero }}",
+        "value": "={{ $json.ctx }}",
+        "keyType": "string",
+        "expire": true,
+        "ttl": 2592000
+      }
+    }
+  ],
+  "connections": {
+    "Ejecutar a mano": {
+      "main": [
+        [
+          {
+            "node": "Chats de Evolution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chats de Evolution": {
+      "main": [
+        [
+          {
+            "node": "Chats últimos 7 días",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chats últimos 7 días": {
+      "main": [
+        [
+          {
+            "node": "Marcar derivado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

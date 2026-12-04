@@ -1,0 +1,52 @@
+{
+  "name": "La Revancha — Bot errores (email)",
+  "nodes": [
+    {
+      "id": "errtrig",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "mail",
+      "name": "Avisar por email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        280,
+        0
+      ],
+      "parameters": {
+        "fromEmail": "CAMBIAR@ejemplo.com",
+        "toEmail": "CAMBIAR@ejemplo.com",
+        "subject": "=❌ Error en el bot La Revancha — {{ $json.workflow.name }}",
+        "emailFormat": "text",
+        "text": "=Falló una ejecución del bot de WhatsApp de La Revancha.\n\nWorkflow: {{ $json.workflow.name }} ({{ $json.workflow.id }})\nEjecución: {{ $json.execution.id }}\nÚltimo nodo: {{ $json.execution.lastNodeExecuted }}\nError: {{ ($json.execution.error || {}).message }}\n\nVer ejecución: {{ $json.execution.url }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Avisar por email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  }
+}
