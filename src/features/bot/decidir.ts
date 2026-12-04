@@ -87,14 +87,16 @@ export function decidir(e: EntradaDecidir): SalidaDecidir {
   const ctx0: ContextoBot = e.ctx ?? { ...CTX_INICIAL, datos: {} }
   const noAtender = (ctx: ContextoBot = ctx0): SalidaDecidir => ({ atender: false, ctx, aCliente: [], alEncargado: null })
 
+  // Si el encargado escribió a mano, ese chat queda en sus manos aunque el bot
+  // esté apagado o en modo prueba: así, al reactivarlo, no habla encima suyo.
+  if (e.origen === "encargado") {
+    return noAtender({ ...ctx0, etapa: "derivado", derivadoEn: e.ahora })
+  }
+
   const { config } = e
   if (!config.activo) return noAtender()
   if (config.numerosExcluidos.includes(e.numero)) return noAtender()
   if (config.modoPrueba && !config.numerosPrueba.includes(e.numero)) return noAtender()
-
-  if (e.origen === "encargado") {
-    return noAtender({ ...ctx0, etapa: "derivado", derivadoEn: e.ahora })
-  }
 
   let ctx = ctx0
   if (ctx.etapa === "derivado") {

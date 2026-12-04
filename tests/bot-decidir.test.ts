@@ -119,6 +119,14 @@ describe("bot/decidir", () => {
     expect(s.ctx).toMatchObject({ etapa: "derivado", derivadoEn: AHORA })
   })
 
+  it("origen encargado con el bot apagado o fuera de modo prueba igual marca derivado", () => {
+    const apagado = decidir(entrada({ origen: "encargado", clasificacion: null, ctx: presentado, config: { ...CONFIG, activo: false } }))
+    expect(apagado.atender).toBe(false)
+    expect(apagado.ctx).toMatchObject({ etapa: "derivado", derivadoEn: AHORA })
+    const prueba = decidir(entrada({ origen: "encargado", clasificacion: null, config: { ...CONFIG, modoPrueba: true, numerosPrueba: [] } }))
+    expect(prueba.ctx.etapa).toBe("derivado")
+  })
+
   it("multimedia → pide texto", () => {
     const s = decidir(entrada({ tipo: "multimedia", clasificacion: null }))
     expect(textos(s)).toEqual(["Perdón, no puedo ver fotos ni archivos. ¿Me lo escribís por texto?"])

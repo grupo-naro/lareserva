@@ -62,6 +62,11 @@ export async function guardarConfigBot(input: ConfigBotData): Promise<ConfigBotD
     numerosPrueba: normalizarLista(input.numerosPrueba),
     numerosExcluidos: normalizarLista(input.numerosExcluidos),
   }
+  // Sin encargado, el bot le diría al cliente "en unos minutos te responden"
+  // y nadie recibiría el informe.
+  if (data.activo && !data.whatsappEncargado) {
+    throw new Error("Cargá el WhatsApp del encargado antes de activar el bot")
+  }
   await prisma.configBot.upsert({ where: { id: ID }, update: data, create: { id: ID, ...data } })
   return data
 }

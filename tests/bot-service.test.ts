@@ -56,6 +56,14 @@ describe("bot/service", () => {
     await expect(guardarConfigBot({ ...BASE, numerosExcluidos: ["123"] })).rejects.toThrow("Número inválido: 123")
   })
 
+  it("guardarConfigBot no deja activar el bot sin WhatsApp del encargado", async () => {
+    await expect(guardarConfigBot({ ...BASE, activo: true })).rejects.toThrow(
+      "Cargá el WhatsApp del encargado antes de activar el bot"
+    )
+    const ok = await guardarConfigBot({ ...BASE, activo: true, whatsappEncargado: "1136620274" })
+    expect(ok.activo).toBe(true)
+  })
+
   it("crearMensajeBot agrega al final del tipo y reordenarPresentacion respeta el orden dado", async () => {
     const a = await crearMensajeBot({ tipo: "presentacion", titulo: "A", texto: "Texto A" })
     const b = await crearMensajeBot({ tipo: "presentacion", titulo: "B", texto: "Texto B" })
