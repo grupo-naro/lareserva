@@ -233,6 +233,19 @@ corta entre cada uno).
   de producción (mismo procedimiento que en `docs/despliegue-landing.md`).
 - n8n, Evolution y Redis: los mismos servidores que usa Canchitas.
 
+### Respuestas del usuario tras la revisión
+
+- **Informe al encargado:** durante la etapa de prueba va al **número
+  personal del usuario** (se carga en `ConfigBot.whatsappEncargado` desde el
+  panel; no se escribe en el código). Es distinto del número del complejo,
+  así que el informe sale por Evolution desde la instancia del complejo hacia
+  ese número. Ese número también va en `numerosExcluidos` y en
+  `numerosPrueba`. Los mensajes que el bot manda (incluido el informe) quedan
+  registrados por ID para que nunca cuenten como "el encargado escribió a
+  mano".
+- **Mensajes prearmados: solo texto.** `MensajeBot` queda con texto; no hay
+  fotos ni videos en esta etapa.
+
 ## Riesgos aceptados
 
 - Evolution usa una conexión no oficial (tipo WhatsApp Web): riesgo de
