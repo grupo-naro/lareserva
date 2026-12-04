@@ -15,6 +15,8 @@ describe("auth/rutas-publicas", () => {
     "/apple-icon",
     "/fotos/hidrogel-auto.jpg",
     "/manifest.json",
+    "/api/bot/conocimiento",
+    "/api/bot/decidir",
   ])("%s es pública", (ruta) => {
     expect(esRutaPublica(ruta)).toBe(true)
   })
@@ -32,6 +34,8 @@ describe("auth/rutas-publicas", () => {
     "/cambiar-password",
     "/packsx",
     "/fotosx/a.jpg",
+    "/api/botx",
+    "/api/auth/session",
   ])("%s requiere login", (ruta) => {
     expect(esRutaPublica(ruta)).toBe(false)
   })

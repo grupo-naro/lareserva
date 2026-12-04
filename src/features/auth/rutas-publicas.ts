@@ -2,7 +2,8 @@
 // leen los buscadores y las imágenes/íconos que esas páginas referencian.
 // Todo lo demás sigue exigiendo sesión (ver `authorized` en auth.ts).
 const EXACTAS = new Set(["/", "/packs", "/sitemap.xml", "/robots.txt", "/manifest.json"])
-const PREFIJOS_CON_BARRA = ["/packs/", "/fotos/"]
+// /api/bot/ no pide sesión: lo llama n8n y cada ruta valida su x-api-key.
+const PREFIJOS_CON_BARRA = ["/packs/", "/fotos/", "/api/bot/"]
 const IMAGENES_METADATA = /^\/(opengraph-image|twitter-image|icon|apple-icon)(\.[a-z]+|-[\w-]+)?$/
 
 export function esRutaPublica(pathname: string): boolean {
