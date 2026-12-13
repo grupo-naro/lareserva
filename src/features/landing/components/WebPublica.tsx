@@ -24,6 +24,7 @@ export function WebPublica({
             <Image src="/logo-blanco.png" alt={NEGOCIO.nombre} width={640} height={168} priority className="h-9 w-auto" />
           </Link>
           <nav aria-label="Secciones" className="hidden items-center gap-6 text-sm text-hueso-suave md:flex">
+            <Link href="/reservar" className="font-semibold text-hueso hover:text-chaleco-texto">Reservar cancha</Link>
             <Link href="/#packs" className="hover:text-hueso">Packs</Link>
             <Link href="/#actividades" className="hover:text-hueso">Actividades</Link>
             <Link href="/#preguntas" className="hover:text-hueso">Preguntas</Link>

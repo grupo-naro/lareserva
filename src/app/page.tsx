@@ -10,6 +10,7 @@ import {
   IdealPara,
   Packs,
   PreguntasFrecuentes,
+  ReservaCancha,
   Ubicacion,
 } from "@/features/landing/components/Secciones"
 
@@ -39,6 +40,7 @@ export default async function LandingPage() {
       <JsonLdNegocio />
       <Hero />
       <IdealPara />
+      <ReservaCancha />
       <Packs packs={packs} />
       <Actividades actividades={actividades} />
       <Galeria />

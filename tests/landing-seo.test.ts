@@ -22,6 +22,7 @@ describe("landing/seo", () => {
     const urls = (await generarSitemap()).map((e) => e.url)
     expect(urls).toEqual([
       "https://larevancha.gruponaro.com.ar/",
+      "https://larevancha.gruponaro.com.ar/reservar",
       "https://larevancha.gruponaro.com.ar/packs/pack-cumpleanos",
     ])
   })

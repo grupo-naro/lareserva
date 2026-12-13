@@ -74,6 +74,31 @@ export function IdealPara() {
   )
 }
 
+export function ReservaCancha() {
+  return (
+    <section id="reservar" aria-labelledby="reservar-titulo" className="scroll-mt-20">
+      <div className={`${CONTENEDOR} py-14`}>
+        <div className="flex flex-col gap-6 rounded-3xl bg-chaleco px-6 py-10 text-asfalto sm:px-10 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h2 id="reservar-titulo" className={TITULO_SECCION}>
+              Reservá tu cancha
+            </h2>
+            <p className="mt-3 max-w-lg text-lg">
+              Fútbol 6 o fútbol 9, turnos de una hora. Elegí día y horario y reservalo online en un minuto.
+            </p>
+          </div>
+          <Link
+            href="/reservar"
+            className="shrink-0 self-start rounded-full bg-asfalto px-7 py-4 font-semibold text-hueso hover:bg-cubierta md:self-auto"
+          >
+            Ver horarios
+          </Link>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 // En la grilla de 4 columnas, la primera tarjeta ocupa 2x2 y las 4 siguientes
 // llenan el cuadrado de al lado; las que sobran se estiran para completar la
 // última fila sin huecos.

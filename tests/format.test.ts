@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { formatCentavos } from "@/lib/format"
+import { formatCentavos, formatPesosSinCentavos } from "@/lib/format"
 
 // Intl usa un espacio irrompible ( ) entre "$" y el monto.
 describe("formatCentavos", () => {
@@ -13,5 +13,12 @@ describe("formatCentavos", () => {
 
   it("formatea cero", () => {
     expect(formatCentavos(0)).toBe("$ 0,00")
+  })
+})
+
+describe("formatPesosSinCentavos", () => {
+  it("muestra pesos enteros sin decimales", () => {
+    expect(formatPesosSinCentavos(3000000).replace(/\s/g, " ")).toBe("$ 30.000")
+    expect(formatPesosSinCentavos(3000050).replace(/\s/g, " ")).toBe("$ 30.001")
   })
 })

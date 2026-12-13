@@ -17,12 +17,14 @@ describe("auth/rutas-publicas", () => {
     "/manifest.json",
     "/api/bot/conocimiento",
     "/api/bot/decidir",
+    "/reservar",
   ])("%s es pública", (ruta) => {
     expect(esRutaPublica(ruta)).toBe(true)
   })
 
   it.each([
     "/admin",
+    "/reservar/x",
     "/admin/packs",
     "/administrador",
     "/pos",

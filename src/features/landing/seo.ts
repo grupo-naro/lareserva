@@ -13,6 +13,7 @@ export async function generarSitemap(): Promise<MetadataRoute.Sitemap> {
   )
   return [
     { url: `${siteUrl()}/`, lastModified: ultimoCambio, changeFrequency: "weekly", priority: 1 },
+    { url: `${siteUrl()}/reservar`, changeFrequency: "daily", priority: 0.9 },
     ...packs.map((p) => ({
       url: `${siteUrl()}/packs/${p.slug}`,
       lastModified: p.updatedAt,
