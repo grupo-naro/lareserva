@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
-import type { Espacio, Evento, MedioPago, PagoReserva, Reserva } from "@prisma/client"
+import type { Espacio, Evento, MedioPago, OrigenReserva, PagoReserva, Reserva } from "@prisma/client"
 import { buscarSolapada } from "@/features/canchas/conflictos"
 import { getConfigCanchas, type ConfigCanchasData } from "@/features/canchas/config"
 import { rangoDiaOperativo } from "@/features/canchas/dia-operativo"
@@ -14,12 +14,18 @@ export interface CrearAlquilerInput {
   clienteTelefono?: string
   notas?: string
   precioCentavos?: number
-  usuarioCreacionId: string
+  /** Obligatorio salvo en reservas hechas desde la web. */
+  usuarioCreacionId?: string
+  origen?: OrigenReserva
 }
 
 export async function crearAlquiler(input: CrearAlquilerInput): Promise<Reserva> {
   const nombre = input.clienteNombre.trim()
   if (!nombre) throw new Error("El nombre del cliente es obligatorio")
+  const origen = input.origen ?? "interno"
+  if (origen === "interno" && !input.usuarioCreacionId) {
+    throw new Error("Falta el usuario que carga el alquiler")
+  }
 
   const inicio = input.fechaInicio
   if (
@@ -61,7 +67,8 @@ export async function crearAlquiler(input: CrearAlquilerInput): Promise<Reserva>
             clienteNombre: nombre,
             clienteTelefono: input.clienteTelefono,
             notas: input.notas,
-            usuarioCreacionId: input.usuarioCreacionId,
+            usuarioCreacionId: input.usuarioCreacionId ?? null,
+            origen,
             tipo: "alquiler_cancha",
             precioCentavos: precio,
           },

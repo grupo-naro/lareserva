@@ -49,6 +49,30 @@ function alquiler(espacioId: string, inicio: Date, extra: { precioCentavos?: num
 }
 
 describe("canchas/service — crearAlquiler", () => {
+  it("crea un alquiler web sin usuario", async () => {
+    const r = await crearAlquiler({
+      espacioId: seisA,
+      fechaInicio: hora(19),
+      clienteNombre: "Ana",
+      clienteTelefono: "5491123456789",
+      origen: "web",
+    })
+    expect(r.origen).toBe("web")
+    expect(r.usuarioCreacionId).toBeNull()
+    expect(r.precioCentavos).toBe(3000000)
+  })
+
+  it("un alquiler interno sin usuario se rechaza", async () => {
+    await expect(
+      crearAlquiler({ espacioId: seisA, fechaInicio: hora(19), clienteNombre: "Ana" })
+    ).rejects.toThrow("Falta el usuario que carga el alquiler")
+  })
+
+  it("por defecto el origen es interno", async () => {
+    const r = await alquiler(seisA, hora(19))
+    expect(r.origen).toBe("interno")
+  })
+
   it("en 6A toma el precio de la 6 y dura 1 hora", async () => {
     const r = await alquiler(seisA, hora(20))
     expect(r.precioCentavos).toBe(3000000)

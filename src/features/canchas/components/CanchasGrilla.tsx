@@ -156,7 +156,14 @@ export function CanchasGrilla({
                       {reserva.evento ? `Evento: ${reserva.evento.nombre}` : reserva.clienteNombre}
                       {clase === "alquilerNueve" && " — Cancha 9"}
                     </span>
-                    {reserva.estadoPago && <BadgeEstadoPago estado={reserva.estadoPago} />}
+                    <span className="flex shrink-0 gap-1">
+                      {reserva.origen === "web" && (
+                        <span className="inline-block rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800">
+                          Web
+                        </span>
+                      )}
+                      {reserva.estadoPago && <BadgeEstadoPago estado={reserva.estadoPago} />}
+                    </span>
                   </span>
                   <span className="block opacity-80">
                     {formatHora(reserva.fechaInicio)}–{formatHora(reserva.fechaFin)}

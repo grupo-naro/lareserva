@@ -28,11 +28,11 @@ async function requireAdmin() {
 }
 
 export async function crearAlquilerAction(
-  input: Omit<CrearAlquilerInput, "usuarioCreacionId">
+  input: Omit<CrearAlquilerInput, "usuarioCreacionId" | "origen">
 ): Promise<ActionResult<Awaited<ReturnType<typeof crearAlquiler>>>> {
   const usuario = await requireUsuario()
   try {
-    const reserva = await crearAlquiler({ ...input, usuarioCreacionId: usuario.id })
+    const reserva = await crearAlquiler({ ...input, usuarioCreacionId: usuario.id, origen: "interno" })
     revalidatePath("/canchas")
     return { ok: true, data: reserva }
   } catch (e) {
