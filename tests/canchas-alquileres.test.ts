@@ -49,6 +49,11 @@ function alquiler(espacioId: string, inicio: Date, extra: { precioCentavos?: num
 }
 
 describe("canchas/service — crearAlquiler", () => {
+  it("no se puede borrar un usuario que cargó reservas", async () => {
+    await alquiler(seisA, hora(19))
+    await expect(prisma.usuario.delete({ where: { id: usuarioId } })).rejects.toThrow()
+  })
+
   it("crea un alquiler web sin usuario", async () => {
     const r = await crearAlquiler({
       espacioId: seisA,

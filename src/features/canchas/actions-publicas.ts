@@ -3,7 +3,7 @@
 // Actions de la web pública: NO piden sesión. Toda validación vive en el servicio.
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
-import { reservarCanchaWeb, type ReservaWebInput, type ReservaWebResumen } from "./reserva-web"
+import { ErrorReservaWeb, reservarCanchaWeb, type ReservaWebInput, type ReservaWebResumen } from "./reserva-web"
 
 const esquema = z.object({
   espacioId: z.string().min(1).max(50),
@@ -27,6 +27,9 @@ export async function reservarCanchaWebAction(
     revalidatePath("/reservar")
     return { ok: true, data }
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "No se pudo reservar" }
+    if (e instanceof ErrorReservaWeb) return { ok: false, error: e.message }
+    // Errores internos (base caída, bugs): al log, nunca al público.
+    console.error("reservarCanchaWebAction", e)
+    return { ok: false, error: "No se pudo reservar, probá de nuevo." }
   }
 }

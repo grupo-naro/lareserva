@@ -89,7 +89,7 @@ model Reserva {
   estado            EstadoReserva @default(confirmada)
   notas             String?
   usuarioCreacionId String?
-  usuarioCreacion   Usuario?      @relation(fields: [usuarioCreacionId], references: [id])
+  usuarioCreacion   Usuario?      @relation(fields: [usuarioCreacionId], references: [id], onDelete: Restrict)
   eventoId          String?
   evento            Evento?       @relation(fields: [eventoId], references: [id])
   tipo              TipoReserva   @default(comun)

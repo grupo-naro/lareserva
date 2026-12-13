@@ -2,7 +2,13 @@ import { describe, it, expect, beforeEach } from "vitest"
 import { prisma } from "@/lib/prisma"
 import { guardarConfigCanchas } from "@/features/canchas/config"
 import { crearAlquiler } from "@/features/canchas/service"
-import { normalizarTelefonoWeb, reservarCanchaWeb, type ReservaWebInput } from "@/features/canchas/reserva-web"
+import {
+  ErrorReservaWeb,
+  TOPE_WEB_POR_HORA,
+  normalizarTelefonoWeb,
+  reservarCanchaWeb,
+  type ReservaWebInput,
+} from "@/features/canchas/reserva-web"
 
 let usuarioId: string
 let seisA: string
@@ -136,5 +142,41 @@ describe("canchas/reserva-web — reservarCanchaWeb", () => {
   it("choque devuelve mensaje amable", async () => {
     await crearAlquiler({ espacioId: nueve, fechaInicio: hora(19), clienteNombre: "Otro", usuarioCreacionId: usuarioId })
     await expect(reservarCanchaWeb(entrada(), AHORA)).rejects.toThrow("Ese horario ya no está disponible. Elegí otro.")
+  })
+})
+
+describe("canchas/reserva-web — errores y frenos", () => {
+  it("un inicio con milisegundos se rechaza como no reservable", async () => {
+    const inicio = new Date(hora(19).getTime() + 500)
+    await expect(reservarCanchaWeb(entrada({ inicioISO: inicio.toISOString() }), AHORA)).rejects.toThrow(NO_SE_PUEDE)
+  })
+
+  it("una cancha inactiva o inexistente se rechaza como no reservable", async () => {
+    await prisma.espacio.update({ where: { id: seisA }, data: { activo: false } })
+    await expect(reservarCanchaWeb(entrada(), AHORA)).rejects.toThrow(NO_SE_PUEDE)
+    await expect(reservarCanchaWeb(entrada({ espacioId: "no-existe" }), AHORA)).rejects.toThrow(NO_SE_PUEDE)
+  })
+
+  it("los errores para mostrar son ErrorReservaWeb", async () => {
+    await expect(reservarCanchaWeb(entrada({ nombre: "" }), AHORA)).rejects.toBeInstanceOf(ErrorReservaWeb)
+  })
+
+  it("con 20 reservas web en la última hora frena todas las nuevas", async () => {
+    for (let i = 0; i < TOPE_WEB_POR_HORA; i++) {
+      await prisma.reserva.create({
+        data: {
+          espacioId: seisB,
+          fechaInicio: hora(9 + (i % 10), 20 + Math.floor(i / 10)),
+          fechaFin: hora(10 + (i % 10), 20 + Math.floor(i / 10)),
+          clienteNombre: "Bot",
+          clienteTelefono: `54911000000${String(i).padStart(2, "0")}`,
+          tipo: "alquiler_cancha",
+          origen: "web",
+        },
+      })
+    }
+    await expect(reservarCanchaWeb(entrada(), AHORA)).rejects.toThrow(
+      "Ahora no podemos tomar más reservas online. Escribinos por WhatsApp."
+    )
   })
 })
